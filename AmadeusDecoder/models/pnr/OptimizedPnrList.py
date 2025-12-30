@@ -19,7 +19,7 @@ class OptimisedPnrList(models.Model):
     pnr_comment_state = models.IntegerField()
     pnr_min_doc_state = models.DateTimeField(db_index=True)
     max_issuing_date = models.DateTimeField(db_index=True)
-    
+
     class Meta:
-        managed = False  # No migration will be created for this model
+        managed = False
         db_table = 'optimised_pnr_list'

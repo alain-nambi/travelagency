@@ -43,7 +43,7 @@ def create_customer(request):
 
             for word in intitule:
                 q &= Q(intitule__iexact = word)
-            
+                        
             customer = Client.objects.filter(q)
             if customer.exists():
                 exists = 1

@@ -51,6 +51,7 @@
   <!-- tablesort-->
   <link href="{% static 'css/theme.default.css' %}" rel="stylesheet">
   <link href="{% static 'css/notification.css' %}" rel="stylesheet">
+  <link href="{% static 'css/right-sidebar.css' %}" rel="stylesheet">
 
 
   <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
@@ -100,7 +101,7 @@ old -->
             <div id="pnrNotUpdated">
               <button 
                 type="button" 
-                class="btn btn-outline-danger" 
+                class="btn btn-outline-danger " 
                 data-toggle="modal" 
                 data-target="#modalPnrNotUpdated" 
                 title="Pnr non remonté"
@@ -237,6 +238,12 @@ old -->
               <a href="{% url 'comment-list' %}" class="nav-link">
                 <i class="fas fa-exclamation nav-icon"></i>
                 <p>Anomalies PNR</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="{% url 'get_all_pnr_not_fetched' %}" class="nav-link">
+                <i class="fas fa-trash-can nav-icon"></i>
+                <p>PNR Non remonté</p>
               </a>
             </li>
             <li class="nav-item">
@@ -431,6 +438,7 @@ old -->
     <script src="{% static 'js/anomalie.js' %}"></script>
     <script src="{% static 'js/notification.js' %}"></script>
     <script src="{% static 'js/manage_customer.js' %}"></script>
+    <script src="{% static 'js/pnr_not_fetched.js' %}"></script>
 
 
 

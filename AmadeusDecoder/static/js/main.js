@@ -1420,9 +1420,41 @@ $("#all-pnr").tablesorter({
     ".pnr-creator-list": {
       sorter: false,
     },
-    // Use a custom date parser for elements with the class "pnr-issuing-date"
+    // Disable sorting for elements with the class "pnr-issuing-date"
     ".pnr-issuing-date": {
-      sorter: "customDateParser",
+      sorter: false,
+    },
+
+    ".codeOrderClass":{
+      sorter: false,
+    },
+
+    ".emitterOrderClass":{
+      sorter: false,
+    },
+
+    ".typeOrderClass":{
+      sorter: false,
+    },
+
+    ".opcOrderClass":{
+      sorter: false,
+    },
+
+    ".statusOrderClass":{
+      sorter: false,
+    },
+
+    ".clientOrderClass":{
+      sorter: false,
+    },
+
+    ".passengerOrderClass":{
+      sorter: false,
+    },
+
+    ".pnrNumberOrderClass":{
+      sorter: false,
     },
   },
   // Enable additional tablesorter widgets
@@ -1532,7 +1564,11 @@ $(document).ready(function () {
   const spanOtherFeeDesignation = document.querySelector("#otherFeeDesignation")
   const textConfirmationDeleteOtherFeeService = document.querySelector("#textConfirmationDeleteOtherFeeService")
 
+  let input__outsourcing = document.querySelectorAll("input.outsourcing-fee-cost");
+
   $("#edit").click(function () {
+    console.log("edit : ",input__outsourcing);
+    
     // Function to handle the click event on the confirmation button
     const handleConfirmationButtonClick = async (otherFee, csrftoken) => {
       try {
@@ -1713,6 +1749,35 @@ $(document).ready(function () {
       });
     }
 
+    //  modification outsourcing 
+    if (input__outsourcing != null) {
+      input__outsourcing.forEach((input) => {
+        let isInvoiced = input.getAttribute("data-other-fee-is-invoiced");
+
+        if (isInvoiced != null) {
+          console.log(isInvoiced);
+
+          if (isInvoiced == "True") {
+            input.setAttribute("disabled", true);
+            input.classList.add("inputeditable_traitance");
+          }
+          if (isInvoiced == "False") {
+            input.removeAttribute("disabled");
+            input.classList.remove("inputeditable_traitance");
+
+                // Modification montant frais de sous traitance
+            document.querySelectorAll('.outsourcing-fee-cost').forEach(input => {
+              input.hidden = false;
+            });
+            document.querySelectorAll('.outsourcing-display').forEach(input => {
+              input.hidden = true;
+            });
+          }
+        }
+
+      });
+    }
+
     if (buttonModifyCustomer != null) {
       buttonModifyCustomer.forEach((button) => {
         button.classList.remove("d-none");
@@ -1765,6 +1830,15 @@ $(document).ready(function () {
   });
 
   $("#cancel").click(function () {
+    
+    // modification outsourcing
+    document.querySelectorAll('.outsourcing-fee-cost').forEach(input => {
+      input.hidden = true;
+    });
+    document.querySelectorAll('.outsourcing-display').forEach(input => {
+      input.hidden = false;
+    });
+
     if (buttonDeleteOtherFeeService) {
       buttonDeleteOtherFeeService.forEach((deleteButton) => {
         deleteButton.classList.replace("d-block", "d-none");
@@ -2110,8 +2184,8 @@ function eraseCache() {
   window.location.reload();
 }
 
-$(".card-header").addClass("fixed-header");
-$("#tr-all-pnr").addClass("sticky-tr-table");
+// $(".card-header").addClass("fixed-header");
+// $("#tr-all-pnr").addClass("sticky-tr-table");
 
 
 // //card-header sticky
@@ -2742,6 +2816,7 @@ const dateCreationOrder = document.querySelector("#dateCreationOrder");
 let isDateOrderByAsc = false;
 let isDateOrderByChecked = false;
 let isSortedByCreator = false;
+let isIssuingDateOrderByAsc = false;
 
 /* A function that is called when the user clicks on the button "Show PNR by size on search". */
 $("#buttonShowPnrBySizeOnSearch").on("click", function () {
@@ -2816,6 +2891,37 @@ $(document).ready(function () {
     searchFunction(PAGE_SIZE, null, false, isSortedByCreator);
   });
 })
+
+// $(document).ready(function () {
+//   $("#issuingDateOrder").on("click", function (e) {
+//     isIssuingDateOrderByAsc === true
+//       ? (isIssuingDateOrderByAsc = false)
+//       : (isIssuingDateOrderByAsc = true);
+
+//     isDateOrderByChecked = true;
+
+//     isIssuingDateOrderByAsc
+//       ? localStorage.setItem('isOrderedByDateCreatedSearch', "true")
+//       : localStorage.setItem('isOrderedByDateCreatedSearch', "false")
+
+//     localStorage.setItem('isSortedByCreatorSearch', null)
+
+//     const isOrderedByDateCreated = localStorage.getItem('isOrderedByDateCreatedSearch')
+
+//     if (isOrderedByDateCreated === "false") {
+//       $("#icon__pnrDateCreationSearch").removeClass("fa-arrows-up-down");
+//       $("#icon__pnrDateCreationSearch").removeClass("fa-arrow-up");
+//       $("#icon__pnrDateCreationSearch").addClass("fa-arrow-down");
+//     } else if (isOrderedByDateCreated === "true") {
+//       $("#icon__pnrDateCreationSearch").removeClass("fa-arrows-up-down");
+//       $("#icon__pnrDateCreationSearch").removeClass("fa-arrow-down");
+//       $("#icon__pnrDateCreationSearch").addClass("fa-arrow-up");
+//     }
+
+//     searchFunction(PAGE_SIZE, isDateOrderByAsc, isDateOrderByChecked, null);
+//   });
+// });
+
 
 function searchFunction(pageSize, isDateOrderByAsc, isDateOrderByChecked, isSortByCreator) {
   console.log('====================================');
@@ -4042,73 +4148,173 @@ if (pnrCreatorFilter != null) {
  * END OF ADDING FILTER BY CREATOR TO PNR LIST
  */
 
-// ================ Adds a filter to the list of dates created pnr ======================== //
-let isOrderedByDateCreated = localStorage.getItem("isOrderedByDateCreated");
-const icon__pnrDateCreation = document.getElementById("icon__pnrDateCreation");
+// ================ Adds a filter for all the columns ======================== //
 
-$(".pnr-creation-date").click((e) => {
-  e.preventDefault();
+// === Fonction générique pour gérer le tri d'une colonne ===
+function setupColumnSorting({
+  localStorageKey,
+  cookieName,
+  iconElement,
+  clickSelector,
+}) {
+  const currentOrder = localStorage.getItem(localStorageKey);
 
-  // Remove the 'isSortedByCreator' cookie (obsolete code, can be removed)
-  Cookies.remove('isSortedByCreator', { path: '/' })
-
-  // Remove the 'isSortedByCreator' value from localStorage
-  localStorage.removeItem('isSortedByCreator')
-
-  // Check if the 'isOrderedByDateCreated' value is null
-  if (isOrderedByDateCreated == null) {
-    // Set 'isOrderedByDateCreated' to false in localStorage
-    localStorage.setItem("isOrderedByDateCreated", "false")
-    // Set the 'creation_date_order_by' cookie to "asc" with SameSite=Lax attribute
-    document.cookie = `creation_date_order_by="asc"; SameSite=Lax`
-  } else {
-    // Check if 'isOrderedByDateCreated' is currently false
-    if (isOrderedByDateCreated == "false") {
-      // Set 'isOrderedByDateCreated' to true in localStorage
-      localStorage.setItem("isOrderedByDateCreated", "true")
-      // Set the 'creation_date_order_by' cookie to "desc" with SameSite=Lax attribute
-      document.cookie = `creation_date_order_by="desc"; SameSite=Lax`
-    }
-    // Check if 'isOrderedByDateCreated' is currently true
-    if (isOrderedByDateCreated == "true") {
-      // Set 'isOrderedByDateCreated' to false in localStorage
-      localStorage.setItem("isOrderedByDateCreated", "false")
-      // Set the 'creation_date_order_by' cookie to "asc" with SameSite=Lax attribute
-      document.cookie = `creation_date_order_by="asc"; SameSite=Lax`
+  // Gérer l’icône au chargement
+  if (iconElement) {
+    iconElement.classList.remove("fa-arrows-up-down", "fa-arrow-up", "fa-arrow-down");
+    if (currentOrder === "true") {
+      iconElement.classList.add("fa-arrow-down");
+    } else if (currentOrder === "false") {
+      iconElement.classList.add("fa-arrow-up");
+    } else {
+      iconElement.classList.add("fa-arrows-up-down");
     }
   }
 
-  // Reload the page to apply the new sorting order
-  window.location.reload();
+  // Gérer le clic
+  $(clickSelector).click((e) => {
+    e.preventDefault();
+
+    // Effacer tous les autres tris
+    const allSortingKeys = [
+      'isOrderedByDateCreated',
+      'isOrderedByIssuingDate',
+      'isOrderedByPnrNumber',
+      'isOrderedByPassenger',
+      'isOrderedByClient',
+      'isOrderedByStatus',
+      'isOrderedByOpc',
+      'isOrderedByType',
+      'isOrderedByEmitter',
+      'isOrderedByCode'
+    ];
+    const allCookieNames = [
+      'creation_date_order_by',
+      'issuing_date_order_by',
+      'pnr_number_order_by',
+      'passenger_order_by',
+      'client_order_by',
+      'status_order_by',
+      'opc_order_by',
+      'type_order_by',
+      'emitter_order_by',
+      'code_order_by'
+    ];
+
+    // Supprimer du localStorage
+    allSortingKeys.forEach(key => {
+      if (key !== localStorageKey) localStorage.removeItem(key);
+    });
+
+    // Supprimer les cookies
+    allCookieNames.forEach(name => {
+      if (name !== cookieName) Cookies.remove(name, { path: '/home' });
+    });
+
+    // Déterminer le nouvel état
+    let newOrder, newDirection;
+    if (currentOrder === null) {
+      newOrder = "false";
+      newDirection = "asc";
+    } else if (currentOrder === "false") {
+      newOrder = "true";
+      newDirection = "desc";
+    } else {
+      // currentOrder === "true"
+      newOrder = "false";
+      newDirection = "asc";
+    }
+
+    // Sauvegarder
+    localStorage.setItem(localStorageKey, newOrder);
+    document.cookie = `${cookieName}=${newDirection}; path=/home; SameSite=Lax`;
+
+    // Recharger
+    window.location.reload();
+  });
+}
+
+// Configuration de chaque colonne
+setupColumnSorting({
+  localStorageKey: "isOrderedByDateCreated",
+  cookieName: "creation_date_order_by",
+  iconElement: document.getElementById("icon__pnrDateCreation"),
+  clickSelector: ".pnr-creation-date"
 });
 
-if (isOrderedByDateCreated !== null) {
-  if (isOrderedByDateCreated == "true") {
-    if (icon__pnrDateCreation != null) {
-      icon__pnrDateCreation.classList.remove("fa-arrows-up-down");
-      icon__pnrDateCreation.classList.remove("fa-arrow-up");
-      icon__pnrDateCreation.classList.add("fa-arrow-down");
-    }
-  }
-  if (isOrderedByDateCreated == "false") {
-    if (icon__pnrDateCreation != null) {
-      icon__pnrDateCreation.classList.remove("fa-arrows-up-down");
-      icon__pnrDateCreation.classList.remove("fa-arrow-down");
-      icon__pnrDateCreation.classList.add("fa-arrow-up");
-    }
-  }
-} else {
-  if (icon__pnrDateCreation != null) {
-    icon__pnrDateCreation.classList.add("fa-arrows-up-down");
-  }
-}
-// ================ End of Adding a filter to the list of dates created pnr ======================== //
+setupColumnSorting({
+  localStorageKey: "isOrderedByIssuingDate",
+  cookieName: "issuing_date_order_by",
+  iconElement: document.getElementById("icon__pnrIssuingDate"),
+  clickSelector: ".pnr-issuing-date"
+});
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByPnrNumber",
+  cookieName: "pnr_number_order_by",
+  iconElement: document.getElementById("icon__pnrNumber"),
+  clickSelector: ".pnrNumberOrderClass"
+});
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByPassenger",
+  cookieName: "passenger_order_by",
+  iconElement: document.getElementById("icon__passenger"),
+  clickSelector: ".passengerOrderClass"
+});
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByClient",
+  cookieName: "client_order_by",
+  iconElement: document.getElementById("icon__client"),
+  clickSelector: ".clientOrderClass"
+});
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByStatus",
+  cookieName: "status_order_by",
+  iconElement: document.getElementById("icon__status"),
+  clickSelector: ".statusOrderClass"
+});
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByOpc",
+  cookieName: "opc_order_by",
+  iconElement: document.getElementById("icon__opc"),
+  clickSelector: ".opcOrderClass"
+});
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByType",
+  cookieName: "type_order_by",
+  iconElement: document.getElementById("icon__type"),
+  clickSelector: ".typeOrderClass"
+});
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByEmitter",
+  cookieName: "emitter_order_by",
+  iconElement: document.getElementById("icon__emetteur"),
+  clickSelector: ".emitterOrderClass"
+});
+
+
+setupColumnSorting({
+  localStorageKey: "isOrderedByCode",
+  cookieName: "code_order_by",
+  iconElement: document.getElementById("icon__code"),
+  clickSelector: ".codeOrderClass"
+});
+
+// ================ End of Adding a filter to all the columns  ======================== //
 
 //========= ADD BUTTON TO SEND PNR NOT UPDATED IN ODOO ============>
 const buttonSendPnrNotUpdated = document.getElementById(
   "buttonSendPnrNotUpdated"
 );
 const messagePnrNotUpdated = document.getElementById("messagePnrNotUpdated");
+const contextPnrNotUpdated = document.getElementById("contextPnrNotUpdated");
+
 
 if (buttonSendPnrNotUpdated != null) {
   buttonSendPnrNotUpdated.setAttribute("disabled", true);
@@ -4116,7 +4322,15 @@ if (buttonSendPnrNotUpdated != null) {
   if (messagePnrNotUpdated != null) {
     messagePnrNotUpdated.addEventListener("input", (e) => {
       if (e.target.value.trim() != "") {
-        buttonSendPnrNotUpdated.removeAttribute("disabled");
+        contextPnrNotUpdated.addEventListener("input", (event) => {
+          if(event.target.value.trim() != ""){
+            buttonSendPnrNotUpdated.removeAttribute("disabled");
+          }
+          else{
+            buttonSendPnrNotUpdated.setAttribute("disabled", true);
+          }
+        })
+        
       } else {
         buttonSendPnrNotUpdated.setAttribute("disabled", true);
       }
@@ -4131,13 +4345,16 @@ if (buttonSendPnrNotUpdated != null) {
     e.preventDefault();
     $("#modalPnrNotUpdated").modal("hide");
     const PnrNumber = document.querySelector("#messagePnrNotUpdated");
+    const context = document.querySelector("#contextPnrNotUpdated");
     $.ajax({
       type: "POST",
       dataType: "json",
       url: `get-not-fetched-pnr/`,
       data: {
         csrfmiddlewaretoken: csrftoken,
-        pnrNumber: PnrNumber.value,
+        pnrNumber: PnrNumber.value.toUpperCase(),
+        context: context.value,
+
       },
       success: (response) => {
         toastr.info("PNR non remonté signalé.");
@@ -4910,7 +5127,6 @@ $.ajax({
     console.log(response.return);
   }
 });
-
 
 
 

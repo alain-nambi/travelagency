@@ -406,29 +406,87 @@
                     <th width="20%">Agence</th>
                   </tr> -->
                   <tr id="tr-all-pnr">
-                    <th data-resizable-column-id="numero">Numéro</th>
-                    <th data-resizable-column-id="passagers">Passagers</th>
-                    <th data-resizable-column-id="client">Client</th>
+                    <th data-resizable-column-id="numero" class="pnrNumberOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Numéro
+                        <i class="fa fa-sm fa-solid" id="icon__pnrNumber"></i>
+                      </div>
+                    </th>
+                    <th data-resizable-column-id="passagers" class="passengerOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Passagers
+                        <i class="fa fa-sm fa-solid" id="icon__passenger"></i>
+                      </div>
+                    </th>
+                    <th data-resizable-column-id="client" class="clientOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Clients
+                        <i class="fa fa-sm fa-solid" id="icon__client"></i>
+                      </div>
+                    </th>
+
                     <th data-resizable-column-id="date_creation" class="pnr-creation-date" style="cursor: pointer;">
                       <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
                         Date de création
                         <i class="fa fa-sm fa-solid" id="icon__pnrDateCreation"></i>
                       </div>
                     </th>
-                    <th data-resizable-column-id="date_emission" class="pnr-issuing-date">Date d'émission</th>
-                    <th data-resizable-column-id="montant">Montant</th>
-                    <th data-resizable-column-id="status">Statut</th>
-                    <th data-resizable-column-id="opc">OPC</th>
-                    <th data-resizable-column-id="type">Type</th>
+                    <th data-resizable-column-id="date_emission" class="pnr-issuing-date" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Date d'émission
+                        <i class="fa fa-sm fa-solid" id="icon__pnrIssuingDate"></i>
+                      </div>
+                    </th>
+                    <th data-resizable-column-id="montant" class="montantOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Montant
+                        <i class="fa fa-sm fa-solid" id="icon__montant"></i>
+                      </div>
+                    </th>
+
+                    <th data-resizable-column-id="status" class="statusOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Status
+                        <i class="fa fa-sm fa-solid" id="icon__status"></i>
+                      </div>
+                    </th>
+
+                    <th data-resizable-column-id="opc" class="opcOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        OPC
+                        <i class="fa fa-sm fa-solid" id="icon__opc"></i>
+                      </div>
+                    </th>
+                    <th data-resizable-column-id="type" class="typeOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Type
+                        <i class="fa fa-sm fa-solid" id="icon__type"></i>
+                      </div>
+                    </th>
                     <th data-resizable-column-id="createur" class="pnr-creator-list">
                       <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
                         Créateur
                         <i class="fa fa-sm fa-solid" id="icon__pnrCreator"></i>
                       </div>
                     </th>
-                    <th data-resizable-column-id="emetteur">Emetteur</th>
-                    <th data-resizable-column-id="agence">Agence</th>
-                    <th data-resizable-column-id="code">Code</th>
+                    <th data-resizable-column-id="emetteur" class="emitterOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Emetter
+                        <i class="fa fa-sm fa-solid" id="icon__emetteur"></i>
+                      </div>
+                    </th>
+                    <th data-resizable-column-id="agence" class="agenceOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Agence
+                        <i class="fa fa-sm fa-solid" id="icon__agence"></i>
+                      </div>
+                    </th>
+                    <th data-resizable-column-id="code" class="codeOrderClass" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px">
+                        Code
+                        <i class="fa fa-sm fa-solid" id="icon__code"></i>
+                      </div>
+                    </th>
                   </tr>
                 </thead>
                   <!-- <tr class="tr-filter" hidden>
@@ -629,11 +687,7 @@
                       </td>
 
                       <td class="{% if pnr.is_invoiced %} text-success {% endif %}">
-                        {% if pnr.agency_name %}
-                          {{ pnr.agency_name|uniformised_pnr_agency }}
-                        {% elif pnr.agency_office_name %}
-                          {{ pnr.agency_office_name|uniformised_pnr_agency }}
-                        {% endif %}
+                        {{ pnr.uniform_agency_display }}
                       </td>
 
                       <td class="{% if pnr.is_invoiced %} text-success {% endif %}">
@@ -676,29 +730,84 @@
               <table class="table table-bordered table-head-fixed table-hover text-nowrap" id="all-pnr-after-search">
                 <thead id="thead-all-pnr">
                   <tr id="tr-all-pnr">
-                    <th style="cursor: pointer;">Numéro</th>
-                    <th style="cursor: pointer;">Passagers</th>
-                    <th style="cursor: pointer;">Client</i></th>
+                    <th style="cursor: pointer;" class="pnrNumberOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="pnrNumberOrder">
+                        Numéro
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__pnrNumberSearch"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class ="passengerOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="passengerOrder">
+                        Passagers
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__passengerSearch"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class="clientOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="clientOrder">
+                        Clients
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__clientSearch"></i>
+                      </div>
+                    </i></th>
                     <th style="cursor: pointer;" class="dateCreationOrderClass">
                       <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="dateCreationOrder">
                         Date de création
                         <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__pnrDateCreationSearch"></i>
                       </div>
                     </th>
-                    <th class="pnr-issuing-date" style="cursor: pointer;">Date d'émission</th>
-                    <th style="cursor: pointer;">Montant</th>
-                    <th style="cursor: pointer;">Statut</th>
-                    <th style="cursor: pointer;">OPC</th>
-                    <th style="cursor: pointer;">Type</th>
+                    <th class="pnr-issuing-date" style="cursor: pointer;">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="issuingDateOrder">
+                        Date d'émission
+                        <i class="fa fa-sm fa-solid" id="icon__pnrIssuingDate"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class="MontantOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="montantOrder">
+                        Montant
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__montantSearch"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class="statusOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="statusOrder">
+                        Statut
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__statusSearch"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class="opcOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="opcOrder">
+                        OPC
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__opcSearch"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class="typeOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="typeOrder">
+                        Type
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__typeSearch"></i>
+                      </div>
+                    </th>
                     <th class="pnr-creator-list-after-search">
                       <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="creatorSorter">
                         Créateur
                         <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__pnrCreatorSearch"></i>
                       </div>
                     </th>
-                    <th>Emetteur</th>
-                    <th>Agence</th>
-                    <th>Code</th>
+                    <th style="cursor: pointer;" class="emitterOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="emitterOrder">
+                        Emetteur
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__emitterSearch"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class="agenceOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="agenceOrder">
+                        Agence
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__agenceSearch"></i>
+                      </div>
+                    </th>
+                    <th style="cursor: pointer;" class="codeOrderClass">
+                      <div class="d-flex align-items-center justify-content-between text-sm" style="gap: 5px" id="codeOrder">
+                        Code
+                        <i class="fa fa-sm fa-solid fa-arrows-up-down" id="icon__codeSearch"></i>
+                      </div>
+                    </th>
                   </tr>
                 </thead>
                 <tbody class="tbody-pnr-after-search">
@@ -723,8 +832,20 @@
                     <form method='POST'>
                       <div class="form-group">
                         <label for="message-text" class="col-form-label">Numero PNR:</label>
-                        <input type='text' class="form-control" id="messagePnrNotUpdated" placeholder="Veuillez saisir le numero du PNR..."></input>
+                        <input type='text' class="form-control" id="messagePnrNotUpdated" maxlength="6" style="text-transform: uppercase;" placeholder="Veuillez saisir le numero du PNR..."></input>
                       </div>
+
+                      <div class="form-group">
+                        <label for="message-text" class="col-form-label">Contexte:</label>
+                        <input type='text' class="form-control" id="contextPnrNotUpdated" placeholder="Veuillez saisir le contexte..."></input>
+                      </div>
+
+                      <div class="form-group">
+                        <a href="#" id="openPnrHistory" class="text-primary">
+                          <i class="fas fa-history"></i> Voir mes PNR signalés
+                        </a>
+                      </div>
+
                     </form>
                   </div>
                   <div class="modal-footer">
@@ -735,7 +856,33 @@
               </div>
             </div>
 
+            <!-- Sidebar pour l'historique des PNR -->
+            <div id="pnrHistorySidebar" class="pnr-right-sidebar">
+              <div class="right-sidebar-header">
+                <h5>
+                  <i class="fas fa-history"></i>
+                  Mes PNR signalés
+                </h5>
+                <button type="button" class="close-right-sidebar" id="closeRightSidebar">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
 
+              <div class="right-sidebar-search">
+                <input type="text" id="searchPnrHistory" class="form-control" placeholder="Rechercher un PNR...">
+              </div>
+
+              <div class="right-sidebar-content" id="rightSidebarContent">
+                <div class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="sr-only">Chargement...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Overlay pour fermer le right-sidebar -->
+            <div id="rightSidebarOverlay" class="right-sidebar-overlay"></div>
  
             <!-- /.card-body -->
           </div>
@@ -756,7 +903,80 @@
   </div>
 </div>
 
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const POLLING_URL = "{% url 'get_updated_pnrs' %}";
 
+  let lastCheck = localStorage.getItem('lastPnrCheck') || new Date(Date.now() - 60000).toISOString();
+
+  function updatePnrStatus(ids) {
+      ids.forEach(id => {
+          const row = document.querySelector(`tr[data-pnr-id="${id}"]`);
+          if (row && row.querySelector('.btn-danger')) {
+              row.querySelector('td:last-child').innerHTML = '<button class="btn btn-success py-0">Remonté</button>';
+              row.classList.add('table-success');
+          }
+      });
+  }
+
+  function pollForUpdates() {
+    fetch(POLLING_URL + "?since=" + encodeURIComponent(lastCheck))
+        .then(r => r.json())
+        .then(data => {
+          console.log('Data: ',data)
+          console.log('Update: ',data.updated_ids)
+          console.log('My update: ',data.has_my_update)
+          
+          // 1. Mettre à jour la liste 
+            if (data.updated_ids?.length) {
+                console.log('Updating rows:', data.updated_ids);
+                updatePnrStatus(data.updated_ids);
+            }
+
+            // 2. Faire clignoter le bouton (uniquement si c'est mon PNR)
+            if (data.has_my_update) {
+              const btn = document.getElementById('pnr-not-fetched');
+              if (btn && !btn.classList.contains('blink')) {
+                  console.log("Bouton trouvé, ajout du clignotement !");
+                  btn.classList.add('blink');
+
+                  // Créer ou mettre à jour le badge
+                  let badge = btn.querySelector('.pnr-badge');
+                  if (!badge) {
+                      badge = document.createElement('span');
+                      badge.className = 'pnr-badge';
+                      btn.style.position = 'relative'; // Nécessaire pour le positionnement absolu du badge
+                      btn.appendChild(badge);
+                  }
+                  
+                  // Compter le nombre de PNR
+                  const count = data.updated_ids?.length || 1;
+                  badge.textContent = count;
+
+                  // Arrêter le clignotement et retirer le badge au clic
+                  const stopBlink = () => {
+                      btn.classList.remove('blink');
+                      if (badge) {
+                          badge.remove();
+                      }
+                      btn.removeEventListener('click', stopBlink);
+                  };
+                  btn.addEventListener('click', stopBlink);
+              } else if (!btn) {
+                  console.log("Bouton NON trouvé !");
+              }
+            }
+
+            lastCheck = new Date().toISOString();
+            localStorage.setItem('lastPnrCheck', lastCheck);
+        })
+        .catch(err => console.error("Polling error:", err));
+  }
+
+  setInterval(pollForUpdates, 6000);
+  pollForUpdates();
+});
+</script>
 {% endblock content %}
 <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
 

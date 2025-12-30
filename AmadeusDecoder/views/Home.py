@@ -14,7 +14,7 @@ from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Q, F, OrderBy
 from django.forms.models import model_to_dict
 from django.conf import settings
 from AmadeusDecoder.models.invoice.TicketPassengerSegment import OtherFeeSegment, TicketPassengerSegment
@@ -114,10 +114,31 @@ def home(request):
     
 
     # PNR order FILTER (sort)
-    pnr_order_list_filter = {
-        "asc": "date_of_creation",
-        "desc": "-date_of_creation"
-    }.get(request.COOKIES.get("creation_date_order_by"), "-date_of_creation")
+    ORDER_CONFIG = {
+        "issuing_date_order_by": (F('max_issuing_date'), True),
+        "creation_date_order_by": ('date_of_creation', False),
+        "pnr_number_order_by": ('number', False),
+        "passenger_order_by": ('passengers', False),
+        "client_order_by": ('client', False),
+        "status_order_by": ('status', False),
+        "opc_order_by": ('pnr_min_doc_state', False),
+        "type_order_by": ('type', False),
+        "emitter_order_by": ('emitter', False),
+        "code_order_by": ('agency_office_code', False),
+    }
+
+    pnr_order_list_filter = "-date_of_creation"  # default sort
+
+    for cookie_name, (field, use_nulls_last) in ORDER_CONFIG.items():
+        order_val = request.COOKIES.get(cookie_name)
+        if order_val in ("asc", "desc"):
+            descending = (order_val == "desc")
+            if use_nulls_last:
+                pnr_order_list_filter = OrderBy(field, descending=descending, nulls_last=True)
+            else:
+                prefix = "-" if descending else ""
+                pnr_order_list_filter = f"{prefix}{field}"
+            break
 
     # Status invoice PNR FILTER
     is_invoiced_filter = {
@@ -189,11 +210,17 @@ def home(request):
                    
     pnr_list = []
     
-    # Get the filtered list and paginate
-    if pnr_order_list_filter:
-        pnr_list = OptimisedPnrList.objects.filter(filters).order_by(pnr_order_list_filter)
+    # Appliquer les filtres et le tri
+    base_queryset = OptimisedPnrList.objects.filter(filters)
+    
+    # Appliquer le tri principal
+    pnr_list = base_queryset.order_by(pnr_order_list_filter)
+    
+    # Appliquer le tri par créateur si demandé
     if sorted_creator_filter:
-        pnr_list = OptimisedPnrList.objects.filter(filters).order_by(sorted_creator_filter)
+        pnr_list = pnr_list.order_by(sorted_creator_filter)
+        
+    
 
     # Define user-specific filters
     # special_usernames = ['Mouniati', 'Farida']
@@ -914,6 +941,17 @@ def save_pnr_detail_modification(request, pnr_id):
                     # save fee update history
                     History().fee_history(service_fee.first(), request.user, current_cost, cost, initial_total)
 
+        if 'outsourcingFee' in request.POST:
+            outsourcing_cost = json.loads(request.POST.get('outsourcingFee'))
+            print('outsourcingFee : ', outsourcing_cost)
+            for item in outsourcing_cost:
+                print('item : ',item)
+                cost = item[1]
+                outsourcing_fee = OthersFee.objects.filter(pk = int(item[0]))
+                
+                if outsourcing_fee.exists():
+                    outsourcing_fee.update(cost= cost, total = cost)
+            
     return JsonResponse(context)
 
 @login_required(login_url='index')
@@ -1857,13 +1895,16 @@ def search_client_by_intitule(request):
         return JsonResponse([], safe=False)
     # Filter the Client objects that have an 'intitule' field containing the search term,
     # then select only the 'id' and 'intitule' fields to optimize performance
-    clients = Client.objects.filter(
+    search_q = (
         Q(intitule__icontains=term) |
         Q(address_1__icontains=term) |
         Q(address_2__icontains=term) |
         Q(city__icontains=term) |
         Q(code_postal__icontains=term) |
-        Q(telephone__icontains=term)).values('id', 'intitule')
+        Q(telephone__icontains=term)
+    )
+
+    clients = Client.objects.filter(search_q & Q(is_active=True)).values('id', 'intitule')
     # Convert the filtered QuerySet into a list
     client_list = list(clients)
     # Return the filtered list as a JSON response with the 'safe' argument set to False to allow serializing lists
@@ -2110,60 +2151,72 @@ def liste_commandes(request):
 
 # Supprimer les tickets non commandés
 def ticket_delete(request):
+    print('fonction called')
     if request.method == 'POST':
         ticketId = request.POST.get('ticketId')
         ticketTable = request.POST.get('ticketTable')
-        ticketNumber = request.POST.get('ticketNumber')
-
+        # ticketNumber = request.POST.get('ticketNumber')
+        isTicket = request.POST.get('isTicket')
+        
         print('------------------------------------------------------')
         print(ticketId)
         
-        # for ticket
-        if ticketTable == 'ticket':
-            ticket = Ticket.objects.get(pk=ticketId)
-            ticket.ticket_status = 0
-            ticket.save()
+        if isTicket:
+            
+            # for ticket
+            if ticketTable == 'ticket':
+                ticket = Ticket.objects.get(pk=ticketId)
+                ticket.ticket_status = 0
+                ticket.save()
 
-            # Verify in PassengerInvoice
-            passengers_invoice = PassengerInvoice.objects.filter(ticket_id = ticketId)
-            # delete the corresponding passenger invoice
-            if passengers_invoice is not None:
-                for passenger_invoice in passengers_invoice:
-                    print('PASSENGER INVOICE VAR')
-                    passenger_invoice.delete()
-                
-            # get the corresponding fee
-            fees = Fee.objects.filter(ticket_id=ticketId)
-            # delete the corresponding passenger invoice
-            if fees is not None:
-                for fee in fees:
-                    print('FEE VAR')
-                    passenger_invoice_fee = PassengerInvoice.objects.filter(fee_id=fee.id)
-                    passenger_invoice_fee.delete()
+                # Verify in PassengerInvoice
+                passengers_invoice = PassengerInvoice.objects.filter(ticket_id = ticketId)
+                # delete the corresponding passenger invoice
+                if passengers_invoice is not None:
+                    for passenger_invoice in passengers_invoice:
+                        print('PASSENGER INVOICE VAR')
+                        passenger_invoice.delete()
+                    
+                # get the corresponding fee
+                fees = Fee.objects.filter(ticket_id=ticketId)
+                # delete the corresponding passenger invoice
+                if fees is not None:
+                    for fee in fees:
+                        print('FEE VAR')
+                        passenger_invoice_fee = PassengerInvoice.objects.filter(fee_id=fee.id)
+                        passenger_invoice_fee.delete()
 
+            # for other fees
+            else:
+                other_fee = OthersFee.objects.get(pk=ticketId)
+                other_fee.other_fee_status = 0
+                other_fee.save()
 
-        # for other fees
+                passengers_invoice = PassengerInvoice.objects.filter(other_fee_id=ticketId)
+                if passengers_invoice is not None:
+                    for passenger_invoice in passengers_invoice:
+                        # delete the corresponding passenger invoice
+                        passenger_invoice.delete()
+
+                # get its corresponding fee
+                fees = Fee.objects.filter(other_fee_id=ticketId)
+                if fees is not None:
+                    for fee in fees:
+                        # delete its corresponding passenger invoice
+                        print('FEE VAR')
+                        passenger_invoice_fee = PassengerInvoice.objects.filter(fee_id=fee.id)
+                        passenger_invoice_fee.delete()
+
         else:
-            other_fee = OthersFee.objects.get(pk=ticketId)
-            other_fee.other_fee_status = 0
-            other_fee.save()
-
-            passengers_invoice = PassengerInvoice.objects.filter(other_fee_id=ticketId)
-            if passengers_invoice is not None:
-                for passenger_invoice in passengers_invoice:
-                    # delete the corresponding passenger invoice
-                    passenger_invoice.delete()
-
-            # get its corresponding fee
-            fees = Fee.objects.filter(other_fee_id=ticketId)
-            if fees is not None:
-                for fee in fees:
-                    # delete its corresponding passenger invoice
-                    print('FEE VAR')
-                    passenger_invoice_fee = PassengerInvoice.objects.filter(fee_id=fee.id)
-                    passenger_invoice_fee.delete()
-
-
+            print('is Ticket :',isTicket)
+            print('ticket id : ',ticketId)
+            outsourcing_fee = OthersFee.objects.get(ticket_id=ticketId)
+            print('outsourcing_fee : ', outsourcing_fee)
+            if outsourcing_fee is not None:
+                outsourcing_fee.other_fee_status = 0
+                outsourcing_fee.ticket_id = None
+                outsourcing_fee.save()
+                
         return JsonResponse({'status':'ok'})
 
 # ------- Notification ---------------------------------

@@ -376,26 +376,26 @@ class EmailListener:
                 # Start the IDLE mode
                 print(f"Entering IDLE mode at {get_time()}")
                 self.server.idle()
-                print("IDLE mode activated successfully")
+                # print("IDLE mode activated successfully")
                 
                 # Track when we started this IDLE session
                 idle_start_time = get_time()
                 
                 # Keep checking for responses with shorter timeouts
                 while (get_time() - idle_start_time) < max_idle_time:
-                    print(f"Checking for new emails at {get_time()}")
+                    # print(f"Checking for new emails at {get_time()}")
                     
                     # Use a shorter timeout for more frequent checks
                     responses = self.server.idle_check(timeout=check_timeout)
                     
-                    print("DEBUG: After idle_check call")
-                    print(f"Server sent: {responses if responses else 'nothing'}")
+                    # print("DEBUG: After idle_check call")
+                    # print(f"Server sent: {responses if responses else 'nothing'}")
                     
                     # If we got a response indicating new mail
                     if responses:
-                        print(f"Received response: {responses}")
+                        # print(f"Received response: {responses}")
                         # End the IDLE state before processing
-                        print("Ending IDLE mode to process emails")
+                        # print("Ending IDLE mode to process emails")
                         self.server.idle_done()
                         
                         try:

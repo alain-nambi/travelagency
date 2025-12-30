@@ -2,7 +2,8 @@ import ast
 from datetime import datetime, timezone
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
-
+from django.utils import timezone as tz
+from django.urls import reverse
 
 from django.contrib.auth.decorators import login_required
 from AmadeusDecoder.models.invoice.InvoicePassenger import PassengerInvoice
@@ -166,10 +167,12 @@ def get_pnr_not_fetched(request):
     if request.method == 'POST':
         if 'pnrNumber' in request.POST:
             pnr_number = request.POST.get('pnrNumber')
+            context = request.POST.get('context')
+            
             user_follower = request.user.id
             if pnr_number != '' and pnr_number != None and not NotFetched.objects.filter(pnr_number=pnr_number).exists():
                 follower = User.objects.get(pk=int(user_follower))
-                pnr_not_fetched = NotFetched(pnr_number=pnr_number, follower=follower)
+                pnr_not_fetched = NotFetched(pnr_number=pnr_number, follower=follower, context=context)
                 pnr_not_fetched.save()
 
                 pnr = NotFetched.objects.get(pnr_number=pnr_number)
@@ -188,17 +191,18 @@ def get_pnr_not_fetched(request):
                                 <p>
                                     Ce PNR n'est pas remonté dans Gestion PNR </br>
                                     PNR concerné : {} </br>
+                                    Contexte : {} </br>
                                     Reporté par {} </br> 
                                 </p>
                                 <p> Cordialement, </p>
                             </body>
                             </html>
-                        """.format(pnr.pnr_number, pnr.follower.username)
+                        """.format(pnr.pnr_number,pnr.context, pnr.follower.username)
 
             Sending.send_email_pnr_not_fetched(
                 "anomalie.issoufali.pnr@gmail.com",
                 [
-                    "dev@alita.re",
+                    "maphie@alita.re",
                 ],
                 subject,
                 message
@@ -212,19 +216,29 @@ def get_unshowed_tickets(request):
     context = {}
     if request.method == 'POST':
         pnr_id = request.POST.get('pnr_id')
+        emitters = User.objects.filter(is_active=True).exclude(role_id= 1)
+        emitter_list = [
+            {'id':user.id, 'username': user.username} for user in emitters
+        ]
         tickets_query = Ticket.objects.filter(pnr_id= pnr_id).exclude( (Q(ticket_status=1) & ~Q(state=2)) | Q(ticket_type='TST') | Q(is_invoiced=True))
         tickets= []
         for ticket in tickets_query:
+            emitter_id = ticket.emitter.id if ticket.emitter else None
+            emitter_name = ticket.emitter.username if ticket.emitter else None
             ticket_data = {
                 'ticket_id' : ticket.id,
                 'pnr_id' : ticket.pnr_id,
                 'number' : ticket.number,
                 'transport_cost' : ticket.transport_cost,
                 'taxe' : ticket.tax,
-                'total' : ticket.total
+                'total' : ticket.total,
+                'emitter_id' : emitter_id,
+                'emitter_name' : emitter_name
+                
             }
             tickets.append(ticket_data)
         context['tickets'] = tickets
+        context['emitters'] = emitter_list
         context['status'] = 200
     return JsonResponse(context)
 
@@ -292,9 +306,15 @@ def getPassengersAndSegmets(request):
                 'vol_number' : air_segment.flightno
             }
             segments_data.append(segment_data)
+            
+        emitters = User.objects.filter(is_active=True).exclude(role_id= 1)
+        emitter_list = [
+            {'id':user.id, 'username': user.username} for user in emitters
+        ]
 
         context['passengers'] = passengers_data
         context['segments'] = segments_data
+        context['emitters'] = emitter_list
 
     return JsonResponse({'context': context})
 
@@ -345,6 +365,7 @@ def save_ticket_anomalie(request):
             segments = []
             ticket_type = new_tickets[0]['ticket_type']
             issuing_date = new_tickets[0]['issuing_date']
+            emitter_id = new_tickets[0]['emitter_id']
         
             for segment in new_tickets[0]['segment']:
                 segments.append(segment.get('value'))
@@ -354,19 +375,20 @@ def save_ticket_anomalie(request):
             user_id = new_tickets[0]['user_id']
 
             if isticket == '0':
-                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, 'fee': str(new_tickets[0]['fee']).capitalize(),'isticket':0} # ticket_status : 0 ticket existant , 1 ticket non existant
+                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(),'isticket':0} # ticket_status : 0 ticket existant , 1 ticket non existant
             else:
-                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, 'fee': str(new_tickets[0]['fee']).capitalize(), 'isticket':1} # ticket_status : 0 ticket existant , 1 ticket non existant
+                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(), 'isticket':1} # ticket_status : 0 ticket existant , 1 ticket non existant
         else:
             ticket_number = request.POST.get('ticket_number')
             montant_hors_taxe = request.POST.get('montant_hors_taxe')
             taxe = request.POST.get('taxe')
             pnr_id = request.POST.get('pnr_id')
             user_id = request.POST.get('user_id')
+            emitter_id = request.POST.get('emitter_id')
             
             pnr = Pnr.objects.filter(id=pnr_id).first()
             
-            info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "ticket_status":0,'isticket':0} # ticket_status : 0 ticket existant , 1 ticket non existant
+            info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "ticket_status":0,'isticket':0, "emitter_id":emitter_id} # ticket_status : 0 ticket existant , 1 ticket non existant
             
         if montant_hors_taxe == "" or taxe == "":
             return JsonResponse(
@@ -436,6 +458,8 @@ def update_ticket(request):
         issuing_user = anomalie.issuing_user
         ticket = Ticket.objects.filter(number=anomalie.infos.get('ticket_number')).first()
         pnr = Pnr.objects.get(pk=anomalie.pnr_id)
+        emitter_id = anomalie.infos.get('emitter_id')
+        emitter = User.objects.get(pk=emitter_id)
         
         if ticket is not None:
             # update the existing ticket
@@ -447,10 +471,9 @@ def update_ticket(request):
                 ticket.is_no_adc = True
             ticket.ticket_status = 1
             ticket.state = 0
-            ticket.emitter = None
+            ticket.emitter = emitter
+            ticket.issuing_date = anomalie.infos.get('issuing_date')
 
-            if issuing_user.id in issuing_user.has_lift_tki_perm():
-                ticket.emitter = issuing_user
             ticket.save()
            
         else:
@@ -470,8 +493,7 @@ def update_ticket(request):
             ticket.ticket_type=anomalie.infos.get('ticket_type')
             ticket.is_subjected_to_fees=anomalie.infos.get('fee')
 
-            if issuing_user.id in issuing_user.has_lift_tki_perm():
-                ticket.emitter = issuing_user
+            ticket.emitter = emitter
             ticket.issuing_date=anomalie.infos.get('issuing_date')
 
             print('************************IS TICKET : ', anomalie.infos.get('isticket'))
@@ -564,3 +586,184 @@ def get_ticket_created_today_not_invoiced(request):
     print('------------- NOTIF NUMBER----------------- : ',nbre_pnr)
 
     return tickets
+
+@login_required(login_url="index")
+def get_all_pnr_not_fetched(request):
+    
+    # Récupérer les paramètres du filtre
+    pnr_number = request.GET.get('pnr_number','').strip()
+    context_filter = request.GET.get('context','').strip()
+    follower_id = request.GET.get('follower__id','').strip()
+    status = request.GET.get('status','').strip()
+    date_creation_str = request.GET.get('date_creation','').strip()
+    
+    # Construire la queryset de base
+    pnr_not_fetched = NotFetched.objects.all()
+    
+    # Appliquer les filtres
+    if pnr_number:
+        pnr_not_fetched = pnr_not_fetched.filter(pnr_number__icontains=pnr_number)
+    if context_filter:
+        pnr_not_fetched = pnr_not_fetched.filter(context__icontains=context_filter)
+    if follower_id:
+        pnr_not_fetched = pnr_not_fetched.filter(follower=follower_id)
+    if status:
+        pnr_not_fetched = pnr_not_fetched.filter(status=status)
+    if date_creation_str:
+        try:
+            filter_date = datetime.strptime(date_creation_str, "%Y-%m-%d").date()
+            pnr_not_fetched = pnr_not_fetched.filter(date_creation__date= filter_date)
+        except ValueError:
+            pass  # ignorer les dates invalides
+    
+    pnr_not_fetched = pnr_not_fetched.order_by('-date_creation')
+    
+    # Récupérer les numéros de PNR pour faire un lookup massif
+    pnr_numbers = pnr_not_fetched.values_list('pnr_number', flat=True)
+    pnr_map = {p.number: p for p in Pnr.objects.filter(number__in=pnr_numbers)}
+
+    # Construire une liste enrichie
+    enriched_pnrs = []
+    for nf in pnr_not_fetched:
+        real_pnr = pnr_map.get(nf.pnr_number)
+        if real_pnr:
+            pnr_id = real_pnr.id
+            details_url = reverse('pnr_details', args=[real_pnr.id])
+        else:
+            pnr_id = None
+            details_url = ''
+        
+        # Ajouter les attributs dynamiques
+        nf.pnr_id = pnr_id
+        nf.details_url = details_url
+        enriched_pnrs.append(nf)
+    
+    # Pagination manuelle (car on a une liste, pas une QuerySet)
+    pnr_count = len(enriched_pnrs)
+    row_num = int(request.GET.get('paginate_by', 23) or 23)
+    paginator = Paginator(enriched_pnrs, row_num)
+    page_num = request.GET.get('page', 1)
+    try:
+        page_obj = paginator.page(page_num)
+    except PageNotAnInteger:
+        page_obj = paginator.page(1)
+    except EmptyPage:
+        page_obj = paginator.page(paginator.num_pages)
+        
+    # Liste des agents
+    agent_list = User.objects.filter(
+        id__in=NotFetched.objects.values_list('follower', flat=True).distinct()
+    ).order_by('username')
+        
+    # Contexte
+    context = {
+        'page_obj': page_obj,
+        'row_num': row_num,
+        'pnr_count': pnr_count,
+        'agent_list': agent_list,
+        'pnr_number': pnr_number,
+        'context': context_filter,
+        'follower_id': follower_id,
+        'status': status,
+        'date_creation': date_creation_str,
+    }
+    
+    return render(request, 'pnr_not_fetched.html', context)
+    
+def get_updated_pnrs(request):
+    last_timestamp = request.GET.get('since')
+    if not last_timestamp:
+        return JsonResponse({'updated_ids': []})
+    
+    try:
+        # Nettoyer le format ISO
+        if last_timestamp.endswith('Z'):
+            last_timestamp = last_timestamp[:-1] + '+00:00'
+        
+        last_time = datetime.fromisoformat(last_timestamp)
+        
+        # Rendre timezone-aware si nécessaire
+        if tz.is_naive(last_time):
+            last_time = tz.make_aware(last_time, tz.utc)
+        
+        # Debug : log pour vérifier
+        print(f"Checking updates since: {last_time}")
+        
+        # Récupérer id ET follower (qui est l'ID de l'utilisateur)
+        updated_entries = NotFetched.objects.filter(
+            status=0,
+            updated_at__gt=last_time
+        ).values_list('id', 'follower')  # retourne (id, follower_id)
+
+        # Extraire les IDs (pour la mise à jour globale)
+        updated_ids = [entry[0] for entry in updated_entries]
+
+        # Vérifier si l'utilisateur connecté est concerné
+        user_id = request.user.id if request.user.is_authenticated else None
+        has_my_update = any(entry[1] == user_id for entry in updated_entries)
+
+        return JsonResponse({
+            'updated_ids': updated_ids,
+            'has_my_update': has_my_update
+        })
+        
+    except (ValueError, AttributeError) as e:
+        print(f"Error parsing timestamp: {e}")
+        return JsonResponse({'updated_ids': [], 'has_my_update': False})
+        
+    
+@login_required(login_url='index')
+def update_not_fetched_state(request):
+    context = {}
+    if request.method == 'POST':
+        if 'not_fetched_id' in request.POST:
+            not_fetched_id = request.POST.get('not_fetched_id')
+            try:
+                # Utiliser get et save au lieu de update pour déclencher auto_now
+                not_fetched = NotFetched.objects.get(pk=int(not_fetched_id))
+                not_fetched.status = 0
+                not_fetched.save()  # Ceci mettra à jour updated_at automatiquement
+                context['not_fetched'] = [not_fetched.__dict__]
+            except NotFetched.DoesNotExist:
+                context['error'] = 'PNR not found'
+    return JsonResponse(context)
+
+@login_required(login_url='index')
+def get_my_pnr_history(request):
+    """Récupère l'historique des PNR non remonté signalés par l'utilisateur connecté"""
+    
+    my_pnrs = NotFetched.objects.filter(
+        follower=request.user
+    ).order_by('-date_creation').values(
+        'id',
+        'pnr_number',
+        'context',
+        'status',
+        'date_creation'
+    )[:50]  # Limiter aux 50 derniers
+    
+    pnrs_data = []
+    for item in my_pnrs:
+        pnr_data = {
+            'id': item['id'],
+            'pnr_number': item['pnr_number'],
+            'context': item['context'],
+            'status': item['status'],
+            'date_creation': item['date_creation'],
+            'pnr_id': None,
+            'details_url': None,
+        }
+        
+        # Si remonté, on fournt le lien vers le PNR
+        try:
+            real_pnr = Pnr.objects.get(number=item['pnr_number'].upper())
+            pnr_data['pnr_id'] = real_pnr.id
+            pnr_data['details_url'] = reverse('pnr_details', args=[real_pnr.id])
+        except Pnr.DoesNotExist:
+            # Le PNR n'existe pas encore dans la table principale → pas de lien
+            pnr_data['pnr_id'] = None
+            pnr_data['details_url'] = None
+            
+        pnrs_data.append(pnr_data)
+        
+    return JsonResponse({'pnrs': pnrs_data})

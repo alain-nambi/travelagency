@@ -117,7 +117,6 @@ class MailNotification():
         def weekend_processing_time(minutes):
             datetime_before_minutes = now - timedelta(minutes=minutes)
 
-            print("============================== PNR UPLOAD NOTIFICATION ==============================")
             
             # We filter pnr with creation date greater than or equal to datetime_before_minutes
             pnr_upload = Pnr.objects.filter(system_creation_date__gte=datetime_before_minutes)   
@@ -130,7 +129,6 @@ class MailNotification():
             date = datetime_before_minutes.strftime("%d-%m-%Y")
             hours = datetime_before_minutes.strftime("%H:%M:%S")
 
-            print(f"NOW: {time_now}, START_DATE: {start_date}, END_DATE: {end_date}, DATE: {date}, HOURS: {hours}")
             
             if start_date <= time_now <= end_date:
                 if not pnr_upload.exists():
@@ -160,18 +158,18 @@ class MailNotification():
                                 </html>
                             """
 
-                    try:
-                        Sending.send_email(
-                            "issoufali.pnr@outlook.com",
-                            [
-                                "dev@alita.re"
-                            ],
-                            subject,
-                            message
-                        )
-                    except Exception as e:
-                        print(f"Error sending pnr not sent to GP : {e}")
-                        raise e
+                    # try:
+                    #     Sending.send_email(
+                    #         "issoufali.pnr@outlook.com",
+                    #         [
+                    #             "dev@alita.re"
+                    #         ],
+                    #         subject,
+                    #         message
+                    #     )
+                    # except Exception as e:
+                    #     print(f"Error sending pnr not sent to GP : {e}")
+                    #     raise e
                 else:
                     print(f"📢 Pnr is already up to date on {date}, {time_now}")
             else:
@@ -937,8 +935,8 @@ class MailNotification():
             workbook.close()
             return file_path
 
-        print("============== TIME NOW : ", time_now)
-        print("============== TIME TO SEND : ", time_to_send)
+        # print("============== TIME NOW : ", time_now)
+        # print("============== TIME TO SEND : ", time_to_send)
 
 
         if time_now == time_to_send: # 18h00
@@ -976,18 +974,18 @@ class MailNotification():
                 excel_file = generate_excel_file(pnr_remonte)
                 
                 # Envoyer le mail pour toutes les utilisateurs d"Isssoufali 
-                try:
-                    Sending.send_email(
-                        "anomalie.issoufali.pnr@gmail.com",
-                        ["asmakalfane@agences-issoufali.com","david.domitin@agences-issoufali.com","direction@mgbi.mg","dev@mgbi.mg"],
-                        # ["maphie@alita.re","nomena@alita.re"],
-                        subject, 
-                        message,
-                        attachments=[excel_file]
-                    )
-                finally:
-                    if os.path.exists(excel_file):
-                        os.remove(excel_file)
+                # try:
+                #     Sending.send_email(
+                #         "anomalie.issoufali.pnr@gmail.com",
+                #         ["asmakalfane@agences-issoufali.com","david.domitin@agences-issoufali.com","direction@mgbi.mg","dev@mgbi.mg"],
+                #         # ["maphie@alita.re","nomena@alita.re"],
+                #         subject, 
+                #         message,
+                #         attachments=[excel_file]
+                #     )
+                # finally:
+                #     if os.path.exists(excel_file):
+                #         os.remove(excel_file)
     
     
 

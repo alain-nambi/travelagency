@@ -241,7 +241,7 @@ def get_unshowed_tickets(request):
     context = {}
     if request.method == 'POST':
         pnr_id = request.POST.get('pnr_id')
-        emitters = User.objects.filter(is_active=True).exclude(role_id= 1)
+        emitters = User.objects.filter(is_active=True).exclude(role_id= 1).order_by('username')
         emitter_list = [
             {'id':user.id, 'username': user.username} for user in emitters
         ]
@@ -821,12 +821,13 @@ def pnr_missing_list(request):
 
     missing_pnrs = []
 
-    for pnr in pnrs.prefetch_related('passengers__passenger', 'tickets__passenger'):
+    for pnr in pnrs.prefetch_related('passengers__passenger', 'tickets__passenger', 'others_fees'):
         passengers = [
             link.passenger
             for link in pnr.passengers.all()
             if link.passenger.passenger_status == 1
         ]
+
 
         active_tickets = [
             ticket for ticket in pnr.tickets.all()
@@ -834,8 +835,12 @@ def pnr_missing_list(request):
             and ticket.ticket_type not in ('TST', 'CREDIT_NOTE')
         ]
 
-        missing = []
+        active_other_fees = [
+            other_fee for other_fee in pnr.others_fees.all()
+            if other_fee.other_fee_status != 0
+        ]
 
+        missing = []
         if not passengers:
             missing.append('Passager absent')
         elif any(
@@ -845,8 +850,9 @@ def pnr_missing_list(request):
         ):
             missing.append('Nom du passager absent')
 
-        if not active_tickets:
+        if not active_tickets and not active_other_fees:
             missing.append('Billet absent')
+
 
         if missing:
             missing_pnrs.append({

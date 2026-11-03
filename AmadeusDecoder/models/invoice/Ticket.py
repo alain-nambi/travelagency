@@ -120,11 +120,11 @@ class Ticket(models.Model, BaseModel):
                     common_ticket_index.append(i)
         
         for k in range(len(current_ticket_list)):
-            if k not in common_ticket_index:
-                current_ticket_list[k].ticket_status = 0
-                current_ticket_list[k].state = 0
-                current_ticket_list[k].save()
-            elif k in common_ticket_index:
+            # if k not in common_ticket_index:
+            #     current_ticket_list[k].ticket_status = 0
+            #     current_ticket_list[k].state = 0
+            #     current_ticket_list[k].save()
+            if k in common_ticket_index:
                 current_ticket_list[k].ticket_status = 1
                 current_ticket_list[k].save()
         
@@ -245,11 +245,11 @@ class Ticket(models.Model, BaseModel):
         for ticket in tickets:
             date_difference = pnr.gds_creation_date - ticket.issuing_date
             # to uncomment later
-            if date_difference.days > 1:
-                ticket.state = 0
-                # ticket.ticket_status = 3
-                ticket.original_ticket_status = 3
-                ticket.save()
+            # if date_difference.days > 1:
+            #     ticket.state = 0
+            #     # ticket.ticket_status = 3
+            #     ticket.original_ticket_status = 3
+            #     ticket.save()
             
             first_accepted_date = datetime(2023, 1, 1).date()
             if ticket.issuing_date < first_accepted_date:

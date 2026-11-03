@@ -110,9 +110,12 @@ class PnrOnlyParser():
         # fallback seulement si aucun user ne correspond au gds_id
         agent_to_set = current_pnr_emitter
         if agent_to_set is None:
-            agent_to_set = pnr.get_pnr_creator_user_copying()   # doit renvoyer un User (voir correction précédente)
+            try:
+                agent_to_set = pnr.get_pnr_creator_user_copying()
+            except Exception:
+                traceback.print_exc()
+                agent_to_set = None
             current_pnr_emitter = agent_to_set
-
         office_code = pnrDetailRow.split('/')[1]
         office = Office.objects.filter(code=office_code).first()
         if office is None:
@@ -2443,8 +2446,8 @@ class PnrOnlyParser():
                                         ticket_obj.emitter = current_pnr_emitter
                                     elif ticket.emitter is not None:
                                         ticket_obj.emitter = ticket.emitter
-                                        if ticket.issuing_agent_name and not ticket_obj.issuing_agent_name:
-                                            ticket_obj.issuing_agent_name = ticket.issuing_agent_name
+                                    if ticket.issuing_agent_name and not ticket_obj.issuing_agent_name:
+                                        ticket_obj.issuing_agent_name = ticket.issuing_agent_name
                                     if self.get_is_archived():
                                         # ticket cost on archived PNR
                                         ticket_obj.transport_cost = ticket.transport_cost - ticket_obj.tax

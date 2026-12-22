@@ -13,7 +13,7 @@ from AmadeusDecoder.models.pnr.Passenger import Passenger
 from AmadeusDecoder.models.pnr.Pnr import Pnr
 from AmadeusDecoder.models.pnrelements.PnrAirSegments import PnrAirSegments 
 from AmadeusDecoder.models.utilities.Comments import Anomalie, Comment, Response, NotFetched
-from AmadeusDecoder.models.user.Users import User, UserCopying
+from AmadeusDecoder.models.user.Users import User, UserCopying, Office
 from AmadeusDecoder.utilities.SendMail import Sending
 from AmadeusDecoder.models.invoice.Ticket import Ticket
 
@@ -22,6 +22,8 @@ from datetime import date, timedelta
 from django.db.models import Q
 from django.core.serializers import serialize
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+
+from dateutil.relativedelta import relativedelta
 
 import json
 
@@ -72,10 +74,33 @@ def comment(request):
 
 @login_required(login_url='index')
 def comment_list(request):
-    maximum_timezone = "2023-01-01 01:00:00.000000+03:00"
+    maximum_timezone = "2020-01-01 01:00:00.000000+03:00"
     
     context = {}
-    comments = Comment.objects.filter(Q(creation_date__gt=maximum_timezone)).order_by('-creation_date')
+    # comments = Comment.objects.filter(Q(creation_date__gt=maximum_timezone)).order_by('-creation_date')
+    # récupérer les paramètres de tri
+    sort = request.GET.get('sort', 'creation_date')
+    direction = request.GET.get('direction', 'desc')
+
+    # définir le champ de tri autorisé
+    allowed_sorts = {
+        'pnr': 'pnr_id__number',
+        'comment': 'comment',
+        'date': 'creation_date',
+        'user': 'user_id__username',
+        'state': 'state'
+    }
+
+    sort_field = allowed_sorts.get(sort, 'creation_date')
+
+    if direction == 'desc':
+        sort_field = '-' + sort_field
+
+    comments = Comment.objects.filter(
+        Q(creation_date__gt=maximum_timezone)
+    ).order_by(sort_field)
+
+
     context['comments'] = comments
     comments_count = comments.count()
     
@@ -216,7 +241,7 @@ def get_unshowed_tickets(request):
     context = {}
     if request.method == 'POST':
         pnr_id = request.POST.get('pnr_id')
-        emitters = User.objects.filter(is_active=True).exclude(role_id= 1)
+        emitters = User.objects.filter(is_active=True).exclude(role_id= 1).order_by('username')
         emitter_list = [
             {'id':user.id, 'username': user.username} for user in emitters
         ]
@@ -226,15 +251,23 @@ def get_unshowed_tickets(request):
             emitter_id = ticket.emitter.id if ticket.emitter else None
             emitter_name = ticket.emitter.username if ticket.emitter else None
             ticket_data = {
-                'ticket_id' : ticket.id,
-                'pnr_id' : ticket.pnr_id,
-                'number' : ticket.number,
-                'transport_cost' : ticket.transport_cost,
-                'taxe' : ticket.tax,
-                'total' : ticket.total,
-                'emitter_id' : emitter_id,
-                'emitter_name' : emitter_name
-                
+                'ticket_id': ticket.id,
+                'pnr_id': ticket.pnr_id,
+                'number': ticket.number,
+                'transport_cost': ticket.transport_cost,
+                'taxe': ticket.tax,
+                'total': ticket.total,
+
+                # Émetteur
+                'emitter_id': emitter_id,
+                'emitter_name': emitter_name,
+
+                # Agence
+                'issuing_agency_id': ticket.issuing_agency_id,
+                'issuing_agency_name': (
+                    ticket.issuing_agency.name
+                    if ticket.issuing_agency else None
+                )
             }
             tickets.append(ticket_data)
         context['tickets'] = tickets
@@ -312,9 +345,21 @@ def getPassengersAndSegmets(request):
             {'id':user.id, 'username': user.username} for user in emitters
         ]
 
+        agencies = Office.objects.filter(company_id=1).order_by('name')
+
+        agency_list = [
+            {
+                'id': agency.id,
+                'name': agency.name,
+                'code': agency.code
+            }
+            for agency in agencies
+        ]
+
         context['passengers'] = passengers_data
         context['segments'] = segments_data
         context['emitters'] = emitter_list
+        context['agencies'] = agency_list
 
     return JsonResponse({'context': context})
 
@@ -366,6 +411,8 @@ def save_ticket_anomalie(request):
             ticket_type = new_tickets[0]['ticket_type']
             issuing_date = new_tickets[0]['issuing_date']
             emitter_id = new_tickets[0]['emitter_id']
+            print("ÉMETTEUR REÇU PAR DJANGO :", emitter_id, flush=True)
+            issuing_agency_id = new_tickets[0].get('issuing_agency_id')
         
             for segment in new_tickets[0]['segment']:
                 segments.append(segment.get('value'))
@@ -375,9 +422,9 @@ def save_ticket_anomalie(request):
             user_id = new_tickets[0]['user_id']
 
             if isticket == '0':
-                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(),'isticket':0} # ticket_status : 0 ticket existant , 1 ticket non existant
+                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(),'isticket':0, "issuing_agency_id": issuing_agency_id} # ticket_status : 0 ticket existant , 1 ticket non existant
             else:
-                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(), 'isticket':1} # ticket_status : 0 ticket existant , 1 ticket non existant
+                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(), 'isticket':1, "issuing_agency_id": issuing_agency_id} # ticket_status : 0 ticket existant , 1 ticket non existant
         else:
             ticket_number = request.POST.get('ticket_number')
             montant_hors_taxe = request.POST.get('montant_hors_taxe')
@@ -460,6 +507,8 @@ def update_ticket(request):
         pnr = Pnr.objects.get(pk=anomalie.pnr_id)
         emitter_id = anomalie.infos.get('emitter_id')
         emitter = User.objects.get(pk=emitter_id)
+        print("ÉMETTEUR UTILISÉ POUR LE BILLET :", emitter_id, emitter.username, flush=True)
+        issuing_agency_id = anomalie.infos.get('issuing_agency_id')
         
         if ticket is not None:
             # update the existing ticket
@@ -473,6 +522,9 @@ def update_ticket(request):
             ticket.state = 0
             ticket.emitter = emitter
             ticket.issuing_date = anomalie.infos.get('issuing_date')
+            if issuing_agency_id:
+                ticket.issuing_agency_id = issuing_agency_id
+
 
             ticket.save()
            
@@ -499,6 +551,10 @@ def update_ticket(request):
             print('************************IS TICKET : ', anomalie.infos.get('isticket'))
             ticket.is_refund = anomalie.infos.get('isticket') == '1'
             print(ticket.is_refund)
+            if issuing_agency_id:
+                ticket.issuing_agency_id = issuing_agency_id
+
+
             ticket.save()
             
             # get the corresponding segment
@@ -520,6 +576,15 @@ def update_ticket(request):
             user_copying = User.objects.get(pk=last_user_copying.user_id.id)
             new_user_copying = UserCopying(document=pnr.number,user_id=user_copying)
             new_user_copying.save()
+
+        ticket.refresh_from_db()
+
+        print(
+            "ÉMETTEUR FINAL ENREGISTRÉ :",
+            ticket.emitter_id,
+            ticket.emitter.username if ticket.emitter else None,
+            flush=True
+        )
         
         anomalie.status = 1
         anomalie.response_date = datetime.now()
@@ -767,3 +832,129 @@ def get_my_pnr_history(request):
         pnrs_data.append(pnr_data)
         
     return JsonResponse({'pnrs': pnrs_data})
+
+
+
+
+@login_required(login_url='index')
+def pnr_missing_list(request):
+    # Accès réservé aux administrateurs
+    if request.user.role_id != 1:
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+
+    today = tz.localdate()
+    date_limit = today - relativedelta(months=12)
+
+    # Date de référence : date GDS, sinon date système.
+    pnrs = Pnr.objects.filter(
+        Q(gds_creation_date__gte=date_limit, gds_creation_date__lte=today)
+        | Q(
+            gds_creation_date__isnull=True,
+            system_creation_date__date__gte=date_limit,
+            system_creation_date__date__lte=today,
+        )
+    ).filter(
+        pnr_status=1,
+        is_invoiced=False,
+    ).order_by('-system_creation_date')
+
+    missing_pnrs = []
+
+    for pnr in pnrs.prefetch_related('passengers__passenger', 'tickets__passenger', 'others_fees'):
+        passengers = [
+            link.passenger
+            for link in pnr.passengers.all()
+            if link.passenger.passenger_status == 1
+        ]
+
+
+        active_tickets = [
+            ticket for ticket in pnr.tickets.all()
+            if ticket.ticket_status != 0
+            and ticket.ticket_type not in ('TST', 'CREDIT_NOTE')
+        ]
+
+        active_other_fees = [
+            other_fee for other_fee in pnr.others_fees.all()
+            if other_fee.other_fee_status != 0
+        ]
+
+        missing = []
+        if not passengers:
+            missing.append('Passager absent')
+        elif any(
+            not (passenger.name or '').strip()
+            and not (passenger.surname or '').strip()
+            for passenger in passengers
+        ):
+            missing.append('Nom du passager absent')
+
+        if not active_tickets and not active_other_fees:
+            missing.append('Billet absent')
+
+
+        if missing:
+            missing_pnrs.append({
+                'pnr': pnr,
+                'passengers': passengers,
+                'tickets': active_tickets,
+                'missing': missing,
+            })
+
+    
+    # Tri global avant la pagination
+    sort_by = request.GET.get('sort', 'date')
+    direction = request.GET.get('direction', 'desc')
+
+    def get_pnr_date(item):
+        pnr = item['pnr']
+        if pnr.gds_creation_date:
+            return pnr.gds_creation_date
+        if pnr.system_creation_date:
+            return pnr.system_creation_date.date()
+        return date.min
+
+    def get_passenger_names(item):
+        return ' '.join(
+            f"{(p.name or '').strip()} {(p.surname or '').strip()}"
+            for p in item['passengers']
+        ).casefold()
+
+    def get_missing_info(item):
+        return ' '.join(item['missing']).casefold()
+
+    sort_functions = {
+        'date': get_pnr_date,
+        'passengers': get_passenger_names,
+        'missing': get_missing_info,
+    }
+
+    if sort_by not in sort_functions:
+        sort_by = 'date'
+
+    if direction not in ('asc', 'desc'):
+        direction = 'desc'
+
+    missing_pnrs.sort(
+        key=sort_functions[sort_by],
+        reverse=(direction == 'desc'),
+    )
+
+    # Pagination après le tri
+    paginator = Paginator(missing_pnrs, 50)
+    page_obj = paginator.get_page(request.GET.get('page', 1))
+
+    return render(
+        request,
+        'pnr_missing_list.html',
+        {
+            'page_obj': page_obj,
+            'total_missing': paginator.count,
+            'date_limit': date_limit,
+            'today': today,
+            'current_sort': sort_by,
+            'current_direction': direction,
+        }
+    )
+

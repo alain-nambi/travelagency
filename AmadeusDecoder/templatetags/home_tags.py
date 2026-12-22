@@ -16,6 +16,7 @@ from AmadeusDecoder.models.user.Users import User
 from AmadeusDecoder.models.user.Users import Office
 from AmadeusDecoder.models.invoice.InvoicePassenger import PassengerInvoice
 from AmadeusDecoder.models.invoice.Ticket import Ticket
+from AmadeusDecoder.views.Ticket_import import peut_importer_excel
 
 register = template.Library()
 
@@ -329,3 +330,7 @@ def uniformed_pnr_agency_processing(agency):
     except Exception:
         pass
     return None
+
+@register.filter
+def can_import_excel(user):
+    return peut_importer_excel(user)

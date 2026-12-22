@@ -26,7 +26,7 @@ import datetime
 import pytz
 import traceback
 import email
-from time import sleep
+import time
 import html2text
 from imapclient import IMAPClient, SEEN
 
@@ -246,29 +246,27 @@ class EmailListener:
         #print("EMAIL DATE: ", email_message['date'])
         val_dict["email_receiver"] = self.__get_to(email_message)
         # For each part
-        for part in email_message.walk():
+        for idx, part in enumerate(email_message.walk()):
             # If the part is an attachment
             file_name = part.get_filename()
             try:
-                if bool(file_name):
-                    # Generate file path
-                    file_path = os.path.join(path, file_name)
-                    try:
-                        file_path = os.path.join(path, "PDF_EWA.pdf")
-                        file = open(file_path, 'wb')
-                    except:
-                        file_path = os.path.join(path, "PDF_EWA.pdf")
-                        file = open(file_path, 'wb')
-                    file.write(part.get_payload(decode=True))
-                    file.close()
+                if file_name:
+                    # sanitize filename and create a unique path to avoid overwrites
+                    safe_name = os.path.basename(file_name)
+                    file_path = os.path.join(path, safe_name)
+                    base, ext = os.path.splitext(file_path)
+                    counter = 1
+                    while os.path.exists(file_path):
+                        file_path = f"{base}_{counter}{ext}"
+                        counter += 1
+                    with open(file_path, 'wb') as file:
+                        file.write(part.get_payload(decode=True))
                     # Get the list of attachments, or initialize it if there isn't one
                     attachment_list = val_dict.get("attachments") or []
-                    attachment_list.append("{}".format(file_path))
+                    attachment_list.append(file_path)
                     val_dict["attachments"] = attachment_list
                 # If the part is plain text
                 elif part.get_content_type() == 'text/plain':
-                    # Get the body
-                    # val_dict["Plain_Text"] = part.get_payload(decode=True).decode('utf-8')
                     val_dict["Plain_Text"] = part.get_payload(decode=True).decode('ISO-8859-1')
             except Exception as e:
                 raise e
@@ -346,6 +344,16 @@ class EmailListener:
                 
                 # If required, move the email, mark it as unread, or delete it
                 self.__execute_options(uid, move, unread, delete)
+                # Ensure message is marked as read on the server unless caller requested to keep it unread
+                try:
+                    if not bool(unread):
+                        try:
+                            self.server.add_flags(uid, [SEEN])
+                        except Exception:
+                            # best-effort: ignore failures marking flags (message may have been moved)
+                            pass
+                except Exception:
+                    pass
             except Exception as e:
                 self.__execute_options(uid, move, unread, delete)
                 error_path = os.path.join(os.getcwd(), 'error.txt')

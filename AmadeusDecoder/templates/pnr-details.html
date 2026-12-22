@@ -718,7 +718,7 @@
 												<th>Date de commande</th>
 												<th>Numéro de commande</th>
 												<th>Emetteur </th>
-												<th width="10%">Référence</th>
+												<th width="10%">Agence</th>
 												<th width="2%"></th>
 												<th width="2%"></th>
 												<th width="2%"></th>
@@ -804,15 +804,26 @@
 												</td>
 												<td>{{ticket.emitter.username}}</td>
 												<td>
-													{% if ticket.is_refund and not ticket.is_deposit %}
+													{% if ticket.issuing_agency_name %}
+														{{ ticket.issuing_agency_name }}
+													{% elif ticket.issuing_agency %}
+														{{ ticket.issuing_agency.name }}
+													{% else %}
+														{% with office=pnr|pnr_office %}
+															{% if office %}
+																{{ office }}{% if office|lower == 'web' %} (Reçu dossier){% endif %}
+															{% endif %}
+														{% endwith %}
+													{% endif %}
+													<!-- {% if ticket.is_refund and not ticket.is_deposit %}
 														{{ "Remboursement" }}
 													{% elif not ticket.is_refund and ticket.is_deposit %}
 														{{ "Acompte" }}
 													{% elif ticket.is_refund and ticket.is_deposit %}
 														{{ "Remboursement"}}
-													{% endif %}
+													{% endif %} -->
 												</td>
-												{% if user.id == 58 or user.id == 70 or user.id == 71 or user.id == 72 %}
+												{% if user.is_admin %}
 													<td>
 														{% if not ticket.is_invoiced  %} 
 															<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le ticket' type="button" data-toggle="modal" 
@@ -918,12 +929,22 @@
 															{% else %}
 																{{ '' }}
 															{% endif %}
-														<td></td>
+														<td>
+															{% if temp_other_fee.issuing_agency_name %}
+																{{ temp_other_fee.issuing_agency_name }}
+															{% else %}
+																{% with office=pnr|pnr_office %}
+																	{% if office %}
+																		{{ office }}{% if office|lower == 'web' %} (Reçu dossier){% endif %}
+																	{% endif %}
+																{% endwith %}
+															{% endif %}
+														</td>
 														{% if user.role_id == 1 or temp_other_fee.designation == 'FRAIS DE SOUS-TRAITANCE' or temp_other_fee.designation == 'FRAIS SOUS-TRAITANCE'%}
 															<td>
-																{% if not ticket.is_invoiced  %} 
+																{% if not temp_other_fee.is_invoiced  %} 
 																	<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le frais de sous traitance' type="button" data-toggle="modal" 
-																			data-target="#modalRemoveTicket" data-ticket-table="ticket" data-ticket-number="{{ticket.number}}" data-ticket-id="{{ticket.id}}" data-ticket-designation="{{ticket.designation}}" data-is-ticket="false">
+																			data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{temp_other_fee.number}}" data-ticket-id="{{temp_other_fee.id}}" data-ticket-designation="{{temp_other_fee.designation}}" data-is-ticket="false">
 																		<i class="fa-solid fa-trash"></i>
 																	</button>
 																{% endif %}
@@ -1173,13 +1194,23 @@
 														{{ '' }}
 													{% endif %}
 												</td>
-												<td></td>
+												<td>
+													{% if other_fee.issuing_agency_name %}
+														{{ other_fee.issuing_agency_name }}
+													{% else %}
+														{% with office=pnr|pnr_office %}
+															{% if office %}
+																{{ office }}{% if office|lower == 'web' %} (Reçu dossier){% endif %}
+															{% endif %}
+														{% endwith %}
+													{% endif %}
+												</td>
 												{% if user.role_id == 1 or other_fee.designation == 'FRAIS DE SOUS-TRAITANCE' or other_fee.designation == 'FRAIS SOUS-TRAITANCE'%}
 													{% if other_fee.designation == 'FRAIS DE SOUS-TRAITANCE' or other_fee.designation == 'FRAIS SOUS-TRAITANCE' %}
 														<td>
 															{% if not other_fee.is_invoiced  %}
 																<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le frais de sous traitance' type="button" data-toggle="modal" 
-																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="{% if other_fee.fee_type == 'FEE' %}true{% else %}false{% endif %}">
+																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="false">
 																	<i class="fa-solid fa-trash"></i>
 																</button>
 															{% endif %}
@@ -1189,7 +1220,7 @@
 														<td>
 															{% if not other_fee.is_invoiced  %}
 																<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le ticket' type="button" data-toggle="modal" 
-																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="true">
+																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="false">
 																	<i class="fa-solid fa-trash"></i>
 																</button>
 															{% endif %}
@@ -1310,7 +1341,18 @@
 														{{ '' }}
 													{% endif %}
 												</td>
-												<td>{{ '' }}</td>
+												<td>
+													{% if other_fee.issuing_agency_name %}
+														{{ other_fee.issuing_agency_name }}
+													{% else %}
+														{% with office=pnr|pnr_office %}
+															{% if office %}
+																{{ office }}{% if office|lower == 'web' %} (Reçu dossier){% endif %}
+															{% endif %}
+														{% endwith %}
+													{% endif %}
+													
+												</td>
 												{% if user.role_id == 1 %}<td></td>{% endif %}
 
 												<td>{{ '' }}</td>
@@ -1641,6 +1683,13 @@
 									<label for="selectSegment" id="SegmentLabel" class="col-form-label">Segment</label>
 									<br>
 									<select id="selectSegment" multiple name="native-select" placeholder="Segment" data-search="false" data-silent-initial-value-set="true" >	
+									</select>
+								</div>
+
+								<div id="agencySection">
+									<label for="issuing_agency" class="col-form-label">Agence</label>
+									<select id="issuing_agency" class="form-control">
+										<option value="">-- Sélectionner l'agence --</option>
 									</select>
 								</div>
 								

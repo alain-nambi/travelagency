@@ -118,13 +118,21 @@ function get_unshowed_ticket(pnr_id,container){
                 title.style.margin = '10px 0 0 0';
                 container.appendChild(title);
 
-                // créer les boutons correspondants au billets
-                data.tickets.forEach((ticket)=>{
+                // créer les boutons correspondants au billets///////////
+                data.tickets.forEach((ticket) => {
                     const emitter_id = ticket.emitter_id ? ticket.emitter_id : null;
                     const emitter_name = ticket.emitter_name ? ticket.emitter_name : null;
 
-                    createButton(container,ticket.number,ticket.transport_cost,ticket.taxe, emitter_id,emitter_name, data.emitters)
-                })
+                    createButton(
+                        container,
+                        ticket.number,
+                        ticket.transport_cost,
+                        ticket.taxe,
+                        emitter_id,
+                        emitter_name,
+                        data.emitters
+                    );
+                });
 
                 // Ajouter un bouton pour un nouveau billet
                 var new_ticket_button = document.createElement("button");
@@ -445,7 +453,8 @@ $(document).ready(function () {
                                 $('#ticket_number').attr('disabled', true)
                                 showInfoSection();
                                 let emitters = data.context.emitters
-                                showOtherInfoSection(emitters);
+                                let agencies = data.context.agencies
+                                showOtherInfoSection(emitters, agencies);
                                 showCancelButton();
                             }
                         });
@@ -464,6 +473,11 @@ $(document).ready(function () {
                 var emitter_id = $('#emitter').val();
 
                 var issuing_date = $('#issuing_date').val();
+
+                console.log("ÉMETTEUR SÉLECTIONNÉ :", emitter_id);
+                console.log("AGENCE SÉLECTIONNÉE :", issuing_agency_id);
+                console.log("ÉMETTEUR DANS LE SELECT :", $('#emitter option:selected').text());
+
                 if (!issuing_date) {
                     issuing_date = new Date().toISOString().split('T')[0];
                 }
@@ -510,6 +524,12 @@ $(document).ready(function () {
                 var user_id = $('#user_id').val();
                 var passenger_id = $('#selectPassenger').val();
                 var emitter_id = $('#emitter').val();
+                var issuing_agency_id = $('#issuing_agency').val();
+
+                console.log("ÉMETTEUR SÉLECTIONNÉ :", emitter_id);
+                console.log("AGENCE SÉLECTIONNÉE :", issuing_agency_id);
+                console.log("ÉMETTEUR DANS LE SELECT :", $('#emitter option:selected').text());
+
                 var segment ;
 
                 if($('#selectSegment').is(":hidden") ){
@@ -559,6 +579,7 @@ $(document).ready(function () {
                     isticket: isTickets,
                     issuing_date: issuing_date,
                     emitter_id: emitter_id,
+                    issuing_agency_id: issuing_agency_id,
 
                 })
                 console.log(listNewTicketAnomalyInfo);
@@ -604,20 +625,55 @@ $(document).ready(function () {
         }
 
         // Fonction pour montrer la section d'autres informations
-        function showOtherInfoSection(emitters) {
+        function showOtherInfoSection(emitters, agencies) {
             $('#other_info').show();
             $('#emitterSection').show();
 
             let isticket = $('#ticket_number').attr('data-isticket');
-            if (isticket == 1){ // i c'est un remboursement
+
+            if (isticket == 1) {
                 $('#selectType').val('EMD');
-                $('#selectType').prop('disabled',true);
+                $('#selectType').prop('disabled', true);
                 $('#fee').hide();
             }
 
+            // Charger les émetteurs
             const $emitterSelect = $('#emitter');
+
+            emitters.sort((a, b) =>
+                a.username.localeCompare(b.username, 'fr', { sensitivity: 'base' })
+            );
+
             emitters.forEach(emitter => {
-                $emitterSelect.append(`<option value="${emitter.id}">${emitter.username}</option>`);
+                $emitterSelect.append(
+                    `<option value="${emitter.id}">${emitter.username}</option>`
+                );
+            });
+
+            // Charger les agences
+            const $agencySelect = $('#issuing_agency');
+
+            $agencySelect.empty();
+            $agencySelect.append(
+                $('<option>', {
+                    value: '',
+                    text: "-- Sélectionner l'agence --"
+                })
+            );
+
+            (agencies || []).forEach(agency => {
+                let agencyLabel = agency.name;
+
+                if (agency.code) {
+                    agencyLabel += ' (' + agency.code + ')';
+                }
+
+                $agencySelect.append(
+                    $('<option>', {
+                        value: agency.id,
+                        text: agencyLabel
+                    })
+                );
             });
         }
 

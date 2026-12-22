@@ -79,85 +79,56 @@ class PnrOnlyParser():
     def get_pnr_data(self, file_content, email_date):
         pnr = Pnr()
         is_saved = False
-        current_pnr_emitter = None
-        
+
         pnrDetailRow = ''
         for i in range(len(file_content)):
-            if(file_content[i].startswith(PNR_IDENTIFIER[0])):
+            if file_content[i].startswith(PNR_IDENTIFIER[0]):
                 pnrDetailRow = file_content[i]
                 break
-            
-        # new method
-        header_with_no_space = []
-        for detail_row in pnrDetailRow.split(' '):
-            if detail_row != '':
-                header_with_no_space.append(detail_row)
-        
-        user_gds_id = None
+
+        header_with_no_space = [part for part in pnrDetailRow.split(' ') if part != '']
+
         pnr.number = header_with_no_space[-1]
-        try:
-            copying_agent = pnr.get_pnr_creator_user_copying()
-            if copying_agent is not None:
-                pnr.agent = copying_agent
-            elif copying_agent is None:
-                user_gds_id = header_with_no_space[len(header_with_no_space) - 3].split('/')[0]
-                user_agent = User.objects.filter(gds_id=user_gds_id).first()
-                if user_agent is not None:
-                    pnr.agent = user_agent  
-                else:
-                    raise Exception('No agent found')
-        except:
-            pnr.agent_code = user_gds_id
-        
         creation_date = datetime.strptime(header_with_no_space[-2].split('/')[0].strip(), '%d%b%y').date()
-        # system_creation_date = datetime.now()
-        
+
+        # --- gds_id prioritaire : FS dans "RP/DZAUU0006/DZAUU0006  FS/SU  7OCT26/1036Z  98OJBG"
+        user_gds_id = header_with_no_space[-3].split('/')[0].strip()
+        current_pnr_emitter = User.objects.filter(gds_id__iexact=user_gds_id).first()
+        print("GDS ID:", user_gds_id, "-> CURRENT PNR EMITTER:", current_pnr_emitter)
+
+        # fallback seulement si aucun user ne correspond au gds_id
+        agent_to_set = current_pnr_emitter
+        if agent_to_set is None:
+            agent_to_set = pnr.get_pnr_creator_user_copying()   # doit renvoyer un User (voir correction précédente)
+            current_pnr_emitter = agent_to_set
+
+        office_code = pnrDetailRow.split('/')[1]
+        office = Office.objects.filter(code=office_code).first()
+        if office is None:
+            office = Office.objects.create(code=office_code)
+
         temp_pnr = Pnr.objects.filter(number=pnr.number).first()
         if temp_pnr is not None:
-            # if temp_pnr.state == 1:
-            #    is_saved = False
-            #else:
-            #    is_saved = True
-            is_saved = True
             temp_pnr.gds_creation_date = creation_date
-            # temp_pnr.system_creation_date = datetime(system_creation_date.year, system_creation_date.month, system_creation_date.day, system_creation_date.hour, system_creation_date.minute, system_creation_date.second, system_creation_date.microsecond, pytz.UTC)
             temp_pnr.system_creation_date = email_date
-            # temp_pnr.state = 0
-            if Office.objects.filter(code=pnrDetailRow.split('/')[1]).first() is None:
-                Office.objects.create(code=pnrDetailRow.split('/')[1])
-            temp_pnr.agency = Office.objects.get(code=pnrDetailRow.split('/')[1])
-            
-            copying_agent = pnr.get_pnr_creator_user_copying()
-            if copying_agent is not None:
-                temp_pnr.agent = copying_agent
-            elif copying_agent is None:
-                user_gds_id = header_with_no_space[len(header_with_no_space) - 3].split('/')[0]
-                user_agent = User.objects.filter(gds_id=user_gds_id).first()
-                if user_agent is not None:
-                    temp_pnr.agent = user_agent  
-                else:
-                    temp_pnr.agent_code = user_gds_id 
+            temp_pnr.agency = office
+            if agent_to_set is not None:
+                temp_pnr.agent = agent_to_set
+            else:
+                temp_pnr.agent_code = user_gds_id
             temp_pnr.is_read = False
-            
-            # current pnr emitter
-            try:
-                current_pnr_emitter = User.objects.filter(gds_id=header_with_no_space[len(header_with_no_space) - 3].split('/')[0]).first()
-            except:
-                print("Current PNR has no emitter found")
-            
-            return temp_pnr, is_saved, current_pnr_emitter
-        
+            return temp_pnr, True, current_pnr_emitter
+
         pnr.gds_creation_date = creation_date
-        # pnr.system_creation_date = datetime(system_creation_date.year, system_creation_date.month, system_creation_date.day, system_creation_date.hour, system_creation_date.minute, system_creation_date.second, system_creation_date.microsecond, pytz.UTC)
         pnr.system_creation_date = email_date
         pnr.type = PNR_TYPE[0]
-        if Office.objects.filter(code=pnrDetailRow.split('/')[1]).first() is None:
-            Office.objects.create(code=pnrDetailRow.split('/')[1])
-        pnr.agency = Office.objects.get(code=pnrDetailRow.split('/')[1])
+        pnr.agency = office
+        if agent_to_set is not None:
+            pnr.agent = agent_to_set
+        else:
+            pnr.agent_code = user_gds_id
         pnr.is_read = False
-        if pnr.agent is not None:
-            current_pnr_emitter = pnr.agent
-        return pnr, False, current_pnr_emitter
+    return pnr, False, current_pnr_emitter
     
     # Check if regular pnr line: a regular one always start with a number followed by a blank space or a full stop'''
     def is_regular_line(self, line):
@@ -1822,7 +1793,7 @@ class PnrOnlyParser():
             try:
                 normalized_file = self.normalize_file(needed_content)
                 # pnr
-                pnr, is_saved, current_pnr_emitter = self.get_pnr_data(contents, email_date)
+                pnr, is_saved, current_pnr_emitter, gds_based_emitter = self.get_pnr_data(contents, email_date)
                 # split or duplication
                 self.get_split_duplicated_status(pnr, normalized_file)
                 if pnr.status == 'Emis':
@@ -2011,8 +1982,11 @@ class PnrOnlyParser():
                                         ticket.update_ticket_state_status(pnr, ticket.issuing_date, pnr.gds_creation_date)
                                     # ticket emitter
                                     ticket.get_issuing_user_different_creator()
-                                    if ticket.emitter is None and current_pnr_emitter is not None:
-                                        ticket.emitter = current_pnr_emitter
+                                    if ticket.emitter is None:
+                                        if gds_based_emitter is not None:
+                                            ticket.emitter = gds_based_emitter
+                                        elif current_pnr_emitter is not None:
+                                            ticket.emitter = current_pnr_emitter
                                     # refund case
                                     if ticket.is_refund:
                                         temp_ticket_obj = Ticket.objects.filter(number=ticket.number.removesuffix('-R')).first()
@@ -2379,8 +2353,12 @@ class PnrOnlyParser():
                                             ticket.update_ticket_state_status(temp_pnr, ticket.issuing_date, temp_pnr.gds_creation_date)
                                     # ticket emitter
                                     ticket.get_issuing_user_different_creator()
-                                    if ticket.emitter is None and current_pnr_emitter is not None:
-                                        ticket.emitter = current_pnr_emitter
+                                    if ticket.emitter is None :
+                                        if gds_based_emitter is not None:
+                                            ticket.emitter = gds_based_emitter
+                                        elif current_pnr_emitter is not None:
+                                            ticket.emitter = current_pnr_emitter
+                                            
                                     # refund case
                                     if ticket.is_refund:
                                         temp_ticket_obj = Ticket.objects.filter(number=ticket.number.removesuffix('-R')).first()
@@ -2429,7 +2407,9 @@ class PnrOnlyParser():
                                         # check subcontractor
                                         ticket_obj.process_subcontract()
                                         ticket_obj.state = 0
-                                    if ticket.emitter is not None:
+                                    if current_pnr_emitter is not None:
+                                        ticket_obj.emitter = current_pnr_emitter
+                                    elif ticket.emitter is not None:
                                         ticket_obj.emitter = ticket.emitter
                                     if self.get_is_archived():
                                         # ticket cost on archived PNR

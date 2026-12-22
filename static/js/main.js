@@ -1499,15 +1499,34 @@ $(document).ready(function () {
 });
 
 // Search function for customers list
-$(document).ready(function () {
-  $("#input-customer").on("keyup", function () {
-    var value = $(this).val().toLowerCase();
+// $("#input-customer").on("keyup", function () {
 
-    $("tr.client-list").filter(function () {
-      $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
-    });
+//   let value = $(this).val();
+
+//   $.ajax({
+//     url: "/home/customer-search/",
+//     type: "POST",
+//     data: {
+//       value: value,
+//       csrfmiddlewaretoken: csrftoken
+//     },
+//     success: function(data){
+
+//         renderCustomerTable(data)
+
+//     }
+//   });
+
+// });
+
+$("#input-customer").on("keyup", function () {
+  var value = $(this).val().toLowerCase();
+
+  $("tr.client-list").filter(function () {
+    $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
   });
 });
+
 
 //filter table function
 $("select#sort-status").change(function () {
@@ -2922,7 +2941,7 @@ $(document).ready(function () {
 //   });
 // });
 
-
+//function to search pnr by number and sort by date creation or creator on search result
 function searchFunction(pageSize, isDateOrderByAsc, isDateOrderByChecked, isSortByCreator) {
   console.log('====================================');
   console.log({
@@ -4157,7 +4176,7 @@ function setupColumnSorting({
   iconElement,
   clickSelector,
 }) {
-  const currentOrder = localStorage.getItem(localStorageKey);
+  let currentOrder = localStorage.getItem(localStorageKey);
 
   // Gérer l’icône au chargement
   if (iconElement) {

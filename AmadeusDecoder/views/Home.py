@@ -290,7 +290,7 @@ def pnr_details(request, pnr_id):
     context['passengers'] = pnr_detail.passengers.filter(passenger__passenger_status=1).all().order_by('id')
     context['contacts'] = pnr_detail.contacts.all()
     context['air_segments'] = pnr_detail.segments.filter(segment_type='Flight', air_segment_status=1).all().order_by('segmentorder')
-    context['tickets'] = pnr_detail.tickets.filter(Q(ticket_status=1) | Q(is_invoiced=True)).filter(Q(total__gt=0) | Q(is_no_adc=True) | (Q(is_refund=True) & Q(total__lt=0))).all().order_by('number')
+    context['tickets'] = pnr_detail.tickets.filter(Q(ticket_status=1) | Q(is_invoiced=True)).filter(Q(total__gt=0) | Q(is_no_adc=True) | (Q(is_refund=True) & Q(total__lt=0))).exclude(is_issued_outside=True).order_by('number')
     # context['tickets'] = pnr_detail.tickets.filter().all()
     context['other_fees'] = pnr_detail.others_fees.filter((Q(other_fee_status=1) & Q(ticket=None)) | Q(is_invoiced=True)).all()
     # context['clients'] = Client.objects.all().order_by('intitule')
@@ -965,8 +965,8 @@ def get_order(request, pnr_id):
     config = Configuration.objects.filter(name='Saving File Tools', value_name='File protocol', environment=settings.ENVIRONMENT)
 
     
-    file_dir = '/opt/odoo/issoufali-addons/import_saleorder/data/source'
-    customer_dir = '/opt/odoo/issoufali-addons/contacts_from_incadea/data/source'
+    file_dir = '/opt/issoufali/odoo/issoufali-addons/import_saleorder/data/source'
+    customer_dir = '/opt/issoufali/odoo/issoufali-addons/contacts_from_incadea/data/source'
     
     fieldnames_order = [
         'LineID',
@@ -1303,18 +1303,6 @@ def get_order(request, pnr_id):
                                         'HeureReturn': item.value.get('heure_return'),
                                     }
 
-                            # REAJUSTEMENT TARIFAIRE
-                            designation_label = None
-                            designation_number = None
-
-                            if 'reissuance adjustment' in item.designation.lower():
-                                if item.designation and ':' in item.designation:
-                                    parts = item.designation.split(':', 1)
-                                    designation_label = parts[0].strip()
-                                    designation_number = parts[1].strip()
-                                else:
-                                    designation_label = item.designation
-                                    designation_number = ''
                                     
                             csv_order_lines.append({
                                 'LineID': order.id,
@@ -1340,7 +1328,7 @@ def get_order(request, pnr_id):
                                 'IssueDate': item.creation_date.strftime('%d/%m/%Y') if item.creation_date is not None else '',
                                 'OrderNumber': order_invoice_number,
                                 'OtherFeeId': item.id if item is not None else '',
-                                'Designation': designation_label if designation_label is not None else item.designation if item else '',
+                                'Designation': item.designation if item else '',
                             })
                             
                             if len(csv_order_lines) == 0:
@@ -1453,8 +1441,8 @@ def get_quotation(request, pnr_id):
     parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..')) #get the parent folder of the current file
     config = Configuration.objects.filter(name='File saving configuration', value_name='Saving protocol', environment=settings.ENVIRONMENT)
 
-    file_dir = '/opt/odoo/issoufali-addons/import_saleorder/data/source'
-    customer_dir = '/opt/odoo/issoufali-addons/contacts_from_incadea/data/source'
+    file_dir = '/opt/issoufali/odoo/issoufali-addons/import_saleorder/data/source'
+    customer_dir = '/opt/issoufali/odoo/issoufali-addons/contacts_from_incadea/data/source'
     
     customer_row = {}
     fieldnames_order = [
@@ -2157,14 +2145,16 @@ def ticket_delete(request):
         ticketTable = request.POST.get('ticketTable')
         # ticketNumber = request.POST.get('ticketNumber')
         isTicket = request.POST.get('isTicket')
+        print("ticket : ",isTicket)
         
         print('------------------------------------------------------')
         print(ticketId)
         
-        if isTicket:
-            
+        if isTicket == "true":
+            print("IS TICKET")
             # for ticket
             if ticketTable == 'ticket':
+                print("Ticket table")
                 ticket = Ticket.objects.get(pk=ticketId)
                 ticket.ticket_status = 0
                 ticket.save()
@@ -2188,6 +2178,7 @@ def ticket_delete(request):
 
             # for other fees
             else:
+                print("Other fee table")
                 other_fee = OthersFee.objects.get(pk=ticketId)
                 other_fee.other_fee_status = 0
                 other_fee.save()
@@ -2210,7 +2201,7 @@ def ticket_delete(request):
         else:
             print('is Ticket :',isTicket)
             print('ticket id : ',ticketId)
-            outsourcing_fee = OthersFee.objects.get(ticket_id=ticketId)
+            outsourcing_fee = OthersFee.objects.get(id=ticketId)
             print('outsourcing_fee : ', outsourcing_fee)
             if outsourcing_fee is not None:
                 outsourcing_fee.other_fee_status = 0

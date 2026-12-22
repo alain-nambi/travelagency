@@ -7,6 +7,7 @@ from .views.Manage_customers import *
 from .views.Manage_users import users, register
 from .views.Account import account
 from .views.Tools import *
+from .views.Ticket_import import *
 from .views.Setting import setting
 from .views.Login import *
 from .views.Home import *
@@ -29,6 +30,7 @@ urlpatterns = [
     path('account/', account, name = "account"),
     path('comment/', comment, name = 'comment'),
     path('comment-list/', comment_list, name = 'comment-list'),
+    path('pnr-missing/',pnr_missing_list,name = 'pnr_missing_list'),
     path('comment-detail/<int:comment_id>', comment_detail, name = 'comment-detail'),
     path('comment-list/update-comment-state/', update_comment_state, name = "update-comment-state"),
     path('comment-detail/update-comment-state/', update_comment_state, name = "update-comment-state"),
@@ -89,4 +91,5 @@ urlpatterns = [
     path('ajax/updated-pnrs/', get_updated_pnrs, name='get_updated_pnrs'),
     path('not-fetched-list/update-state/', update_not_fetched_state, name = "update-not-fetched-state"),
     path('not-fetched-list/my-history/', views.get_my_pnr_history, name='get_my_pnr_history'),
+    path("tickets/import/ajax/", import_tickets_ajax, name="import_tickets_ajax"),
 ]

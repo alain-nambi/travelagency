@@ -19,6 +19,9 @@ from AmadeusDecoder.models.pnr.Pnr import Pnr
 from AmadeusDecoder.utilities.ProductImportParser import ProductParser, CustomerParser
 from AmadeusDecoder.models.configuration.Configuration import Configuration
 
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
 @login_required(login_url='index')
 def tools(request):  
     return render(request,'tools.html')
@@ -85,4 +88,3 @@ def get_invoice_number(request,numeroPnr):
 #     print(processus_api.returncode)
 #     return JsonResponse({'message': 'Le serveur NodeJS a été démarré'}, safe=False)
     
-

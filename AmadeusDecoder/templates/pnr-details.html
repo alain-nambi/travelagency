@@ -806,6 +806,8 @@
 												<td>
 													{% if ticket.issuing_agency_name %}
 														{{ ticket.issuing_agency_name }}
+													{% elif ticket.issuing_agency %}
+														{{ ticket.issuing_agency.name }}
 													{% else %}
 														{% with office=pnr|pnr_office %}
 															{% if office %}
@@ -813,6 +815,13 @@
 															{% endif %}
 														{% endwith %}
 													{% endif %}
+													<!-- {% if ticket.is_refund and not ticket.is_deposit %}
+														{{ "Remboursement" }}
+													{% elif not ticket.is_refund and ticket.is_deposit %}
+														{{ "Acompte" }}
+													{% elif ticket.is_refund and ticket.is_deposit %}
+														{{ "Remboursement"}}
+													{% endif %} -->
 												</td>
 												{% if user.is_admin %}
 													<td>
@@ -932,29 +941,17 @@
 															{% endif %}
 														</td>
 														{% if user.role_id == 1 or temp_other_fee.designation == 'FRAIS DE SOUS-TRAITANCE' or temp_other_fee.designation == 'FRAIS SOUS-TRAITANCE'%}
-															{% if temp_other_fee.designation == 'FRAIS DE SOUS-TRAITANCE' or temp_other_fee.designation == 'FRAIS SOUS-TRAITANCE' %}
-																<td>
-																	{% if not temp_other_fee.is_invoiced  %} 
-																		<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le frais de sous traitance' type="button" data-toggle="modal" 
-																				data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{temp_other_fee.number}}" data-ticket-id="{{temp_other_fee.id}}" data-ticket-designation="{{temp_other_fee.designation}}" data-is-ticket="false">
-																			<i class="fa-solid fa-trash"></i>
-																		</button>
-																	{% endif %}
-																	
-																</td>
-															{% else %}
-																<td>
-																	{% if not temp_other_fee.is_invoiced  %} 
-																		<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le ticket' type="button" data-toggle="modal" 
-																				data-target="#modalRemoveTicket" data-ticket-table="ticket" data-ticket-number="{{temp_other_fee.number}}" data-ticket-id="{{temp_other_fee.id}}" data-ticket-designation="{{temp_other_fee.designation}}" data-is-ticket="true">
-																			<i class="fa-solid fa-trash"></i>
-																		</button>
-																	{% endif %}
-																	
-																</td>
-															{% endif %}
+															<td>
+																{% if not temp_other_fee.is_invoiced  %} 
+																	<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le frais de sous traitance' type="button" data-toggle="modal" 
+																			data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{temp_other_fee.number}}" data-ticket-id="{{temp_other_fee.id}}" data-ticket-designation="{{temp_other_fee.designation}}" data-is-ticket="false">
+																		<i class="fa-solid fa-trash"></i>
+																	</button>
+																{% endif %}
+																
+															</td>
 														{% else %}
-															<td></td>	 
+															<td></td>
 														{% endif %}
 														<td></td>
 														{% if other_fees_orders or temp_other_fee.is_invoiced.is_invoiced %}
@@ -1033,7 +1030,7 @@
 													{% endif %}
 												</td>
 												<td>{{ticket.emitter.username}}</td>
-												<td></td>
+												<td>{{ '' }}</td>
 												<td>{{ '' }}</td>
 												<td>{{ '' }}</td>
 												<td class="checkbox">
@@ -1213,7 +1210,7 @@
 														<td>
 															{% if not other_fee.is_invoiced  %}
 																<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le frais de sous traitance' type="button" data-toggle="modal" 
-																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="{% if other_fee.fee_type == 'FEE' %}true{% else %}false{% endif %}">
+																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="false">
 																	<i class="fa-solid fa-trash"></i>
 																</button>
 															{% endif %}
@@ -1223,15 +1220,16 @@
 														<td>
 															{% if not other_fee.is_invoiced  %}
 																<button class="btn btn-warning px-2 py-1 deleteticket" title='Annuler le ticket' type="button" data-toggle="modal" 
-																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="true">
+																		data-target="#modalRemoveTicket" data-ticket-table="other_fee" data-ticket-number="{{other_fee.number}}" data-ticket-designation="{{other_fee.designation}}" data-ticket-id="{{other_fee.id}}" data-is-ticket="false">
 																	<i class="fa-solid fa-trash"></i>
 																</button>
 															{% endif %}
 															
 														</td>
 													{% endif %}
+													
 												{% else %}
-													<td></td>	 
+													<td> {{ '' }} </td>	 
 												{% endif %}
 
 												<td>
@@ -1353,7 +1351,7 @@
 															{% endif %}
 														{% endwith %}
 													{% endif %}
-
+													
 												</td>
 												{% if user.role_id == 1 %}<td></td>{% endif %}
 
@@ -1650,13 +1648,9 @@
 							<div id='taxSection'>
 								<label for="taxe" class="col-form-label">Taxe</label>
 								<input type='text' name="taxe" class="form-control" id="taxe" value="0">
-								<div>
-									<label for="issuing_date" class="col-form-label">Date d'émission</label>
-									<input class="form-control" id="issuing_date" type="date" >
-								</div>
 							</div>
 
-
+						
 								<input type='hidden' name="user_id" value="{{user.id}}" class="form-control" id="user_id" >
 
 							<div id='other_info'>
@@ -1672,7 +1666,7 @@
 									<label class="form-check-label" for="flexCheckDefault">
 										frais de service
 									</label>
-								</div>
+								  </div>
 								
 								<div>
 									<label for="selectPassenger" class="col-form-label">Passenger</label>
@@ -1681,9 +1675,21 @@
 								</div>
 
 								<div>
+									<label for="issuing_date" class="col-form-label">Date d'émission</label>
+									<input class="form-control" id="issuing_date" type="date" >
+								</div>
+
+								<div>
 									<label for="selectSegment" id="SegmentLabel" class="col-form-label">Segment</label>
 									<br>
 									<select id="selectSegment" multiple name="native-select" placeholder="Segment" data-search="false" data-silent-initial-value-set="true" >	
+									</select>
+								</div>
+
+								<div id="agencySection">
+									<label for="issuing_agency" class="col-form-label">Agence</label>
+									<select id="issuing_agency" class="form-control">
+										<option value="">-- Sélectionner l'agence --</option>
 									</select>
 								</div>
 								
@@ -1695,6 +1701,7 @@
 									<option value="">-- Sélectionner l'émetteur --</option>
 								</select>
 							</div>
+
 							<div>
 								<button class="btn btn-success" id="comment-ticket-next-button" style="margin-top:5px;" disabled>Confirmer</button>
 								<button class="btn btn-danger" id="comment-ticket-cancel-button" style="margin-top:5px;" >Annuler</button>            
@@ -2587,7 +2594,9 @@
 			</div>
 			<div class="modal-body">
 				<span id="confirmation-text"></span>
+				
 				<input type="hidden" id="ticketId" />
+				
 				<input type="hidden" id="ticketTable" />
 			</div>
 			<div class="modal-footer">
@@ -2983,4 +2992,6 @@
 		</div>
 	</div>
 </div>
+
+
 {% endblock content %}

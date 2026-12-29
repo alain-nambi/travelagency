@@ -4,7 +4,7 @@ from . import views
 from .views import home
 from .views.Dashboard import dashboard
 from .views.Manage_customers import *
-from .views.Manage_users import users, register
+from .views.Manage_users import users, register, user_details
 from .views.Account import account
 from .views.Tools import *
 from .views.Setting import setting
@@ -12,6 +12,7 @@ from .views.Login import *
 from .views.Home import *
 from .views.Comment import *
 from .views.Home_copy import home_copy
+from .views.Ticket_import import *
 
 
 urlpatterns = [
@@ -23,6 +24,7 @@ urlpatterns = [
     path('dashboard/', dashboard, name = "dashboard"),
     path('customers/', customers, name = "customers"),
     path('users/', users, name = "users"),
+    path('users/<int:user_id>/', user_details, name = "user_details"),
     path('register/', register, name = "register"),
     path('tools/', tools, name = "tools"),
     path('setting/', setting, name = "setting"),
@@ -90,4 +92,5 @@ urlpatterns = [
     path('ajax/updated-pnrs/', get_updated_pnrs, name='get_updated_pnrs'),
     path('not-fetched-list/update-state/', update_not_fetched_state, name = "update-not-fetched-state"),
     path('not-fetched-list/my-history/', views.get_my_pnr_history, name='get_my_pnr_history'),
+    path("tickets/import/ajax/", import_tickets_ajax, name="import_tickets_ajax"),
 ]

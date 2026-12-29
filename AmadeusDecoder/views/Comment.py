@@ -13,7 +13,7 @@ from AmadeusDecoder.models.pnr.Passenger import Passenger
 from AmadeusDecoder.models.pnr.Pnr import Pnr
 from AmadeusDecoder.models.pnrelements.PnrAirSegments import PnrAirSegments 
 from AmadeusDecoder.models.utilities.Comments import Anomalie, Comment, Response, NotFetched
-from AmadeusDecoder.models.user.Users import User, UserCopying
+from AmadeusDecoder.models.user.Users import User, UserCopying, Office
 from AmadeusDecoder.utilities.SendMail import Sending
 from AmadeusDecoder.models.invoice.Ticket import Ticket
 
@@ -251,15 +251,23 @@ def get_unshowed_tickets(request):
             emitter_id = ticket.emitter.id if ticket.emitter else None
             emitter_name = ticket.emitter.username if ticket.emitter else None
             ticket_data = {
-                'ticket_id' : ticket.id,
-                'pnr_id' : ticket.pnr_id,
-                'number' : ticket.number,
-                'transport_cost' : ticket.transport_cost,
-                'taxe' : ticket.tax,
-                'total' : ticket.total,
-                'emitter_id' : emitter_id,
-                'emitter_name' : emitter_name
-                
+                'ticket_id': ticket.id,
+                'pnr_id': ticket.pnr_id,
+                'number': ticket.number,
+                'transport_cost': ticket.transport_cost,
+                'taxe': ticket.tax,
+                'total': ticket.total,
+
+                # Émetteur
+                'emitter_id': emitter_id,
+                'emitter_name': emitter_name,
+
+                # Agence
+                'issuing_agency_id': ticket.issuing_agency_id,
+                'issuing_agency_name': (
+                    ticket.issuing_agency.name
+                    if ticket.issuing_agency else None
+                )
             }
             tickets.append(ticket_data)
         context['tickets'] = tickets
@@ -337,9 +345,21 @@ def getPassengersAndSegmets(request):
             {'id':user.id, 'username': user.username} for user in emitters
         ]
 
+        agencies = Office.objects.filter(company_id=1).order_by('name')
+
+        agency_list = [
+            {
+                'id': agency.id,
+                'name': agency.name,
+                'code': agency.code
+            }
+            for agency in agencies
+        ]
+
         context['passengers'] = passengers_data
         context['segments'] = segments_data
         context['emitters'] = emitter_list
+        context['agencies'] = agency_list
 
     return JsonResponse({'context': context})
 
@@ -391,6 +411,8 @@ def save_ticket_anomalie(request):
             ticket_type = new_tickets[0]['ticket_type']
             issuing_date = new_tickets[0]['issuing_date']
             emitter_id = new_tickets[0]['emitter_id']
+            print("ÉMETTEUR REÇU PAR DJANGO :", emitter_id, flush=True)
+            issuing_agency_id = new_tickets[0].get('issuing_agency_id')
         
             for segment in new_tickets[0]['segment']:
                 segments.append(segment.get('value'))
@@ -400,9 +422,9 @@ def save_ticket_anomalie(request):
             user_id = new_tickets[0]['user_id']
 
             if isticket == '0':
-                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(),'isticket':0} # ticket_status : 0 ticket existant , 1 ticket non existant
+                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(),'isticket':0, "issuing_agency_id": issuing_agency_id} # ticket_status : 0 ticket existant , 1 ticket non existant
             else:
-                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(), 'isticket':1} # ticket_status : 0 ticket existant , 1 ticket non existant
+                info = {"ticket_number": ticket_number, "montant": montant_hors_taxe, "taxe": taxe, "passenger_id":passenger_id, "segment": segments, "ticket_status":1, 'ticket_type':ticket_type, "issuing_date":issuing_date, "emitter_id":emitter_id,'fee': str(new_tickets[0]['fee']).capitalize(), 'isticket':1, "issuing_agency_id": issuing_agency_id} # ticket_status : 0 ticket existant , 1 ticket non existant
         else:
             ticket_number = request.POST.get('ticket_number')
             montant_hors_taxe = request.POST.get('montant_hors_taxe')
@@ -485,6 +507,8 @@ def update_ticket(request):
         pnr = Pnr.objects.get(pk=anomalie.pnr_id)
         emitter_id = anomalie.infos.get('emitter_id')
         emitter = User.objects.get(pk=emitter_id)
+        print("ÉMETTEUR UTILISÉ POUR LE BILLET :", emitter_id, emitter.username, flush=True)
+        issuing_agency_id = anomalie.infos.get('issuing_agency_id')
         
         if ticket is not None:
             # update the existing ticket
@@ -498,6 +522,9 @@ def update_ticket(request):
             ticket.state = 0
             ticket.emitter = emitter
             ticket.issuing_date = anomalie.infos.get('issuing_date')
+            if issuing_agency_id:
+                ticket.issuing_agency_id = issuing_agency_id
+
 
             ticket.save()
            
@@ -524,6 +551,10 @@ def update_ticket(request):
             print('************************IS TICKET : ', anomalie.infos.get('isticket'))
             ticket.is_refund = anomalie.infos.get('isticket') == '1'
             print(ticket.is_refund)
+            if issuing_agency_id:
+                ticket.issuing_agency_id = issuing_agency_id
+
+
             ticket.save()
             
             # get the corresponding segment
@@ -545,6 +576,15 @@ def update_ticket(request):
             user_copying = User.objects.get(pk=last_user_copying.user_id.id)
             new_user_copying = UserCopying(document=pnr.number,user_id=user_copying)
             new_user_copying.save()
+
+        ticket.refresh_from_db()
+
+        print(
+            "ÉMETTEUR FINAL ENREGISTRÉ :",
+            ticket.emitter_id,
+            ticket.emitter.username if ticket.emitter else None,
+            flush=True
+        )
         
         anomalie.status = 1
         anomalie.response_date = datetime.now()
